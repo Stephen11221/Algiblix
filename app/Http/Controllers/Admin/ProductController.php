@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
+
+class ProductController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('search', ''));
+
+        $products = Product::query()
+            ->with('category')
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', "%{$search}%"))
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('admin.products.index', compact('products', 'search'));
+    }
+
+    public function create(): View
+    {
+        return view('admin.products.create', [
+            'product' => new Product(['is_active' => true, 'stock_quantity' => 0]),
+            'categories' => Category::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $product = $this->saveProduct($this->validatedData($request));
+
+        return redirect()->route('admin.products.index')->with('success', "{$product->name} was added.");
+    }
+
+    public function edit(Product $product): View
+    {
+        return view('admin.products.edit', [
+            'product' => $product,
+            'categories' => Category::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function update(Request $request, Product $product): RedirectResponse
+    {
+        $product = $this->saveProduct($this->validatedData($request, $product), $product->id);
+
+        return redirect()->route('admin.products.index')->with('success', "{$product->name} was updated.");
+    }
+
+    public function destroy(Product $product): RedirectResponse
+    {
+        $name = $product->name;
+        $imagePaths = DB::transaction(function () use ($product): array {
+            $product = Product::query()->lockForUpdate()->findOrFail($product->id);
+            $paths = array_filter([$product->image_path, ...($product->gallery_image_paths ?? [])]);
+            $product->delete();
+
+            return $paths;
+        });
+
+        Storage::disk('public')->delete($imagePaths);
+
+        return redirect()->route('admin.products.index')->with('success', "{$name} was deleted.");
+    }
+
+    private function saveProduct(array $data, ?int $productId = null): Product
+    {
+        $newPaths = [];
+
+        try {
+            [$product, $removedPaths] = DB::transaction(function () use ($data, $productId, &$newPaths): array {
+                $product = $productId === null
+                    ? new Product
+                    : Product::query()->lockForUpdate()->findOrFail($productId);
+
+                $previousGallery = $product->gallery_image_paths ?? [];
+                $gallery = array_values(array_diff($previousGallery, $data['remove_gallery_images'] ?? []));
+                $uploads = $data['gallery_images'] ?? [];
+
+                if (count($gallery) + count($uploads) > Product::MAX_IMAGES - 1) {
+                    throw ValidationException::withMessages([
+                        'gallery_images' => 'Keep at most three additional images. Select an existing image to remove before adding another.',
+                    ]);
+                }
+
+                $removedPaths = array_values(array_diff($previousGallery, $gallery));
+                $image = $data['image'] ?? null;
+                $imageUrl = $data['image_url'] ?? null;
+                $removeImage = (bool) ($data['remove_image'] ?? false);
+                unset($data['image'], $data['image_url'], $data['remove_image'], $data['gallery_images'], $data['remove_gallery_images']);
+
+                if ($image || $removeImage || $imageUrl !== null) {
+                    if ($product->image_path) {
+                        $removedPaths[] = $product->image_path;
+                    }
+
+                    $data['image_path'] = $image ? $this->storeImage($image, $newPaths) : null;
+                    $data['image_url'] = $image || $removeImage ? null : $imageUrl;
+                }
+
+                foreach ($uploads as $upload) {
+                    $gallery[] = $this->storeImage($upload, $newPaths);
+                }
+
+                $product->fill($data);
+                $product->gallery_image_paths = $gallery ?: null;
+                $product->save();
+
+                return [$product, $removedPaths];
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($newPaths);
+
+            throw $exception;
+        }
+
+        Storage::disk('public')->delete($removedPaths);
+
+        return $product;
+    }
+
+    private function storeImage(UploadedFile $image, array &$newPaths): string
+    {
+        $path = $image->store('products', 'public');
+
+        if ($path === false) {
+            throw new RuntimeException('The product image could not be saved.');
+        }
+
+        $newPaths[] = $path;
+
+        return $path;
+    }
+
+    private function validatedData(Request $request, ?Product $product = null): array
+    {
+        return $request->validate([
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
+            'name' => ['required', 'string', 'max:255', Rule::unique('products', 'name')->ignore($product)],
+            'description' => ['nullable', 'string', 'max:10000'],
+            'specifications' => ['nullable', 'string', 'max:10000'],
+            'price' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'compare_at_price' => ['nullable', 'integer', 'gte:price', 'max:4294967295'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
+            'image_url' => ['nullable', 'url', 'max:2048'],
+            'remove_image' => ['sometimes', 'boolean'],
+            'gallery_images' => ['sometimes', 'array', 'max:'.(Product::MAX_IMAGES - 1)],
+            'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1536', 'dimensions:max_width=4000,max_height=4000'],
+            'remove_gallery_images' => ['sometimes', 'array'],
+            'remove_gallery_images.*' => ['required', 'string', 'max:255'],
+            'badge' => ['nullable', 'string', 'max:50'],
+            'stock_quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'is_featured' => ['sometimes', 'boolean'],
+            'is_new' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]) + [
+            'is_featured' => $request->boolean('is_featured'),
+            'is_new' => $request->boolean('is_new'),
+            'is_active' => $request->boolean('is_active'),
+        ];
+    }
+}

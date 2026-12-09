@@ -1,0 +1,46 @@
+@extends('admin.layout')
+
+@section('title', 'Import products')
+@section('breadcrumb')
+    <a href="{{ route('admin.products.index') }}">Products</a> / Import CSV
+@endsection
+
+@section('content')
+    <div class="admin-page-heading">
+        <div><span class="admin-eyebrow">GROW YOUR CATALOGUE</span><h1>Import products<span>.</span></h1><p>Upload a CSV exported from Excel to add or update products.</p></div>
+        <a class="admin-button admin-button--template" href="{{ route('admin.products.import.template') }}">Download Excel template <span>↓</span></a>
+    </div>
+
+    @if ($errors->any())
+        <div class="admin-alert admin-alert--error" role="alert">
+            <strong>We couldn’t import this file:</strong>
+            <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
+    @endif
+
+    <form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.products.import.store') }}">
+        @csrf
+        <div class="admin-form-grid">
+            <label class="admin-field admin-field--wide" for="products-file">CSV file <span>*</span>
+                <input id="products-file" name="file" type="file" accept=".csv,text/csv" required>
+                <small class="admin-field-hint">Maximum file size: 5 MB. Export your Excel sheet as a comma-separated CSV file.</small>
+            </label>
+            <div class="admin-field admin-field--wide">
+                <strong>Required columns</strong>
+                <small class="admin-field-hint">name, category, price, stock_quantity</small>
+                <strong>Optional columns</strong>
+                <small class="admin-field-hint">description, compare_at_price, badge, is_active, is_featured, is_new</small>
+                <small class="admin-field-hint">Use category names already in your store. Prices and stock must be whole numbers without currency symbols or thousands separators. Boolean values can be 1/0, true/false, yes/no, or on/off.</small>
+                <small class="admin-field-hint">Products with a matching name are updated. The whole file is rejected if any row is invalid. Blank optional cells leave existing product values unchanged.</small>
+            </div>
+            <div class="admin-field admin-field--wide">
+                <strong>Example</strong>
+                <code>name,category,price,stock_quantity,description,is_active,is_featured,is_new<br>Wireless Keyboard,Peripherals,4500,12,Compact wireless keyboard,1,0,1</code>
+            </div>
+        </div>
+        <div class="admin-form-actions">
+            <a class="admin-button admin-button--light" href="{{ route('admin.products.index') }}">Cancel</a>
+            <button class="admin-button admin-button--dark" type="submit">Import products <span>→</span></button>
+        </div>
+    </form>
+@endsection

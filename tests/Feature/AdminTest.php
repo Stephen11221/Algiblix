@@ -1,0 +1,417 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\HomepageSlide;
+use App\Models\Product;
+use App\Models\User;
+use Database\Seeders\AdminSeeder;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\StorefrontSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class AdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(StorefrontSeeder::class);
+    }
+
+    public function test_admin_pages_require_an_admin_account(): void
+    {
+        $this->get('/admin')->assertRedirect(route('admin.login'));
+        $this->get(route('admin.slides.index'))->assertRedirect(route('admin.login'));
+
+        $this->actingAs(User::factory()->create())
+            ->get('/admin')
+            ->assertForbidden();
+    }
+
+    public function test_admin_can_sign_in_and_sign_out(): void
+    {
+        $admin = $this->makeAdmin(['email' => 'admin@example.com', 'password' => 'secure-password']);
+
+        $this->get(route('admin.login'))->assertOk();
+
+        $this->post(route('admin.login.store'), [
+            'email' => $admin->email,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Recently added');
+
+        $this->post(route('admin.logout'))->assertRedirect(route('admin.login'));
+        $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
+    }
+
+    public function test_non_admin_users_cannot_sign_in_to_admin(): void
+    {
+        $user = User::factory()->create(['password' => 'secure-password']);
+
+        $this->from(route('admin.login'))
+            ->post(route('admin.login.store'), [
+                'email' => $user->email,
+                'password' => 'secure-password',
+            ])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+    }
+
+    public function test_admin_can_create_update_and_delete_products(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = Category::query()->where('name', 'Laptops')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.index'))
+            ->assertOk()
+            ->assertSee('HP EliteBook 840 G11');
+
+        $this->post(route('admin.products.store'), [
+            'category_id' => $category->id,
+            'name' => 'Admin-created laptop',
+            'description' => 'Created in the admin panel.',
+            'price' => 45000,
+            'compare_at_price' => 50000,
+            'stock_quantity' => 7,
+            'is_featured' => '1',
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.products.index'));
+
+        $product = Product::query()->where('name', 'Admin-created laptop')->firstOrFail();
+        $this->assertTrue($product->is_featured);
+        $this->assertSame(7, $product->stock_quantity);
+
+        $this->put(route('admin.products.update', $product), [
+            'category_id' => $category->id,
+            'name' => 'Updated laptop name',
+            'price' => 43000,
+            'stock_quantity' => 5,
+            'is_active' => '1',
+        ])->assertRedirect(route('admin.products.index'));
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Updated laptop name', 'price' => 43000]);
+
+        $this->delete(route('admin.products.destroy', $product))
+            ->assertRedirect(route('admin.products.index'));
+
+        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+    }
+
+    public function test_admin_can_manage_categories_but_cannot_delete_a_category_with_products(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->post(route('admin.categories.store'), [
+                'name' => 'Test accessories',
+                'description' => 'Useful extras',
+                'sort_order' => 9,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('admin.categories.index'));
+
+        $category = Category::query()->where('name', 'Test accessories')->firstOrFail();
+
+        $this->put(route('admin.categories.update', $category), [
+            'name' => 'Updated accessories',
+            'description' => 'A better category',
+            'sort_order' => 3,
+        ])->assertRedirect(route('admin.categories.index'));
+
+        $this->assertDatabaseHas('categories', ['id' => $category->id, 'slug' => 'updated-accessories']);
+
+        $laptops = Category::query()->where('name', 'Laptops')->firstOrFail();
+        $this->from(route('admin.categories.index'))
+            ->delete(route('admin.categories.destroy', $laptops))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('categories', ['id' => $laptops->id]);
+
+        $this->delete(route('admin.categories.destroy', $category))
+            ->assertRedirect(route('admin.categories.index'));
+
+        $this->assertDatabaseMissing('categories', ['id' => $category->id]);
+    }
+
+    public function test_product_validation_rejects_a_comparison_price_below_the_sale_price(): void
+    {
+        $admin = $this->makeAdmin();
+        $category = Category::query()->where('name', 'Laptops')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->from(route('admin.products.create'))
+            ->post(route('admin.products.store'), [
+                'category_id' => $category->id,
+                'name' => 'Invalid sale price',
+                'price' => 50000,
+                'compare_at_price' => 40000,
+                'stock_quantity' => 1,
+            ])
+            ->assertSessionHasErrors('compare_at_price');
+    }
+
+    public function test_admin_can_upload_and_replace_a_product_image(): void
+    {
+        Storage::fake('public');
+
+        $admin = $this->makeAdmin();
+        $category = Category::query()->where('name', 'Laptops')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'category_id' => $category->id,
+                'name' => 'Product with uploaded image',
+                'price' => 45000,
+                'stock_quantity' => 3,
+                'is_active' => '1',
+                'is_featured' => '1',
+                'image' => UploadedFile::fake()->image('first.png', 320, 240),
+            ])
+            ->assertRedirect(route('admin.products.index'));
+
+        $product = Product::query()->where('name', 'Product with uploaded image')->firstOrFail();
+        $firstPath = $product->image_path;
+
+        $this->assertNotNull($firstPath);
+        $this->assertStringStartsWith('products/', $firstPath);
+        Storage::disk('public')->assertExists($firstPath);
+        $this->assertStringContainsString('/storage/'.$firstPath, $product->image);
+
+        $this->get(route('home'))->assertOk();
+
+        $this->put(route('admin.products.update', $product), [
+            'category_id' => $category->id,
+            'name' => $product->name,
+            'price' => $product->price,
+            'stock_quantity' => $product->stock_quantity,
+            'is_active' => '1',
+            'image' => UploadedFile::fake()->image('replacement.webp', 400, 300),
+        ])->assertRedirect(route('admin.products.index'));
+
+        $product->refresh();
+        $this->assertNotSame($firstPath, $product->image_path);
+        Storage::disk('public')->assertMissing($firstPath);
+        Storage::disk('public')->assertExists($product->image_path);
+
+        $replacementPath = $product->image_path;
+
+        $this->put(route('admin.products.update', $product), [
+            'category_id' => $category->id,
+            'name' => $product->name,
+            'price' => $product->price,
+            'stock_quantity' => $product->stock_quantity,
+            'remove_image' => '1',
+        ])->assertRedirect(route('admin.products.index'));
+
+        $product->refresh();
+        $this->assertNull($product->image_path);
+        Storage::disk('public')->assertMissing($replacementPath);
+    }
+
+    public function test_admin_can_upload_and_remove_a_category_image(): void
+    {
+        Storage::fake('public');
+
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->post(route('admin.categories.store'), [
+                'name' => 'Image category',
+                'description' => 'Category with an uploaded image',
+                'sort_order' => 99,
+                'is_active' => '1',
+                'image' => UploadedFile::fake()->image('category.jpg', 320, 240),
+            ])
+            ->assertRedirect(route('admin.categories.index'));
+
+        $category = Category::query()->where('name', 'Image category')->firstOrFail();
+        $imagePath = $category->image_path;
+
+        $this->assertNotNull($imagePath);
+        Storage::disk('public')->assertExists($imagePath);
+        $this->get(route('home'))->assertOk();
+
+        $this->delete(route('admin.categories.destroy', $category))
+            ->assertRedirect(route('admin.categories.index'));
+
+        Storage::disk('public')->assertMissing($imagePath);
+    }
+
+    public function test_admin_can_create_update_and_delete_homepage_slides(): void
+    {
+        Storage::fake('public');
+
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->get(route('admin.slides.index'))
+            ->assertOk()
+            ->assertSee('A little more brilliant.');
+
+        $this->post(route('admin.slides.store'), [
+            'eyebrow' => 'A fresh offer',
+            'title' => 'Meet your next laptop.',
+            'description' => 'A new slide for the shop.',
+            'button_text' => 'Shop laptops',
+            'button_url' => '#featured',
+            'sort_order' => 2,
+            'is_active' => '1',
+            'image' => UploadedFile::fake()->image('laptop.png', 1200, 800),
+        ])->assertRedirect(route('admin.slides.index'));
+
+        $slide = HomepageSlide::query()->where('title', 'Meet your next laptop.')->firstOrFail();
+        $this->assertNotNull($slide->image_path);
+        Storage::disk('public')->assertExists($slide->image_path);
+        $this->get(route('home'))->assertOk();
+        $this->get(route('admin.slides.edit', $slide))
+            ->assertOk()
+            ->assertSee('Meet your next laptop.');
+
+        $imagePath = $slide->image_path;
+
+        $this->put(route('admin.slides.update', $slide), [
+            'eyebrow' => 'Updated offer',
+            'title' => 'A better laptop deal.',
+            'description' => 'Updated slide copy.',
+            'button_text' => 'See the deal',
+            'button_url' => '/#deals',
+            'sort_order' => 3,
+        ])->assertRedirect(route('admin.slides.index'));
+
+        $slide->refresh();
+        $this->assertSame('A better laptop deal.', $slide->title);
+        $this->assertSame($imagePath, $slide->image_path);
+        Storage::disk('public')->assertExists($imagePath);
+
+        $this->put(route('admin.slides.update', $slide), [
+            'eyebrow' => 'Updated offer',
+            'title' => 'A better laptop deal.',
+            'description' => 'Updated slide copy.',
+            'button_text' => 'See the deal',
+            'button_url' => '/#deals',
+            'sort_order' => 3,
+            'is_active' => '0',
+        ])->assertRedirect(route('admin.slides.index'));
+
+        $this->get(route('home'))->assertOk();
+
+        $this->delete(route('admin.slides.destroy', $slide))
+            ->assertRedirect(route('admin.slides.index'));
+
+        $this->assertDatabaseMissing('homepage_slides', ['id' => $slide->id]);
+        Storage::disk('public')->assertMissing($imagePath);
+    }
+
+    public function test_homepage_slide_rejects_unsafe_button_urls(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->from(route('admin.slides.create'))
+            ->post(route('admin.slides.store'), [
+                'eyebrow' => 'Unsafe link',
+                'title' => 'Unsafe slide',
+                'description' => '',
+                'button_text' => 'Open offer',
+                'button_url' => 'javascript:alert(1)',
+                'sort_order' => 2,
+                'image_url' => 'https://example.com/slide.jpg',
+            ])
+            ->assertSessionHasErrors('button_url');
+
+        $this->assertDatabaseMissing('homepage_slides', ['title' => 'Unsafe slide']);
+    }
+
+    public function test_admin_image_uploads_reject_non_image_files(): void
+    {
+        Storage::fake('public');
+
+        $admin = $this->makeAdmin();
+        $category = Category::query()->where('name', 'Laptops')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->from(route('admin.products.create'))
+            ->post(route('admin.products.store'), [
+                'category_id' => $category->id,
+                'name' => 'Invalid image upload',
+                'price' => 1000,
+                'stock_quantity' => 1,
+                'image' => UploadedFile::fake()->create('document.pdf', 100, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors('image');
+
+        $this->assertDatabaseMissing('products', ['name' => 'Invalid image upload']);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_admin_creation_command_creates_an_admin_with_a_hashed_password(): void
+    {
+        $this->artisan('agilix:admin:create')
+            ->expectsQuestion('Administrator name', 'Store Admin')
+            ->expectsQuestion('Administrator email', 'STORE@example.com')
+            ->expectsQuestion('Password (minimum 12 characters)', 'long-and-secure-password')
+            ->expectsQuestion('Confirm password', 'long-and-secure-password')
+            ->expectsOutputToContain('Administrator account created for store@example.com.')
+            ->assertExitCode(0);
+
+        $admin = User::query()->where('email', 'store@example.com')->firstOrFail();
+        $this->assertTrue($admin->is_admin);
+        $this->assertNotSame('long-and-secure-password', $admin->password);
+        $this->assertTrue(password_verify('long-and-secure-password', $admin->password));
+    }
+
+    public function test_admin_seeder_creates_a_configured_admin_without_resetting_existing_passwords(): void
+    {
+        Config::set([
+            'admin.name' => 'Seeded Admin',
+            'admin.email' => 'seeded@example.com',
+            'admin.password' => 'a-secure-seeder-password',
+        ]);
+
+        $this->seed(DatabaseSeeder::class);
+
+        $admin = User::query()->where('email', 'seeded@example.com')->firstOrFail();
+        $this->assertTrue($admin->is_admin);
+        $this->assertTrue(Hash::check('a-secure-seeder-password', $admin->password));
+
+        Config::set('admin.password', 'a-different-seeder-password');
+        $this->seed(AdminSeeder::class);
+
+        $this->assertTrue(Hash::check('a-secure-seeder-password', $admin->refresh()->password));
+    }
+
+    public function test_admin_seeder_skips_when_credentials_are_unset(): void
+    {
+        Config::set([
+            'admin.name' => null,
+            'admin.email' => null,
+            'admin.password' => null,
+        ]);
+
+        $this->artisan('db:seed', ['--class' => AdminSeeder::class])
+            ->expectsOutputToContain('Admin seeding skipped.')
+            ->assertExitCode(0);
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    private function makeAdmin(array $attributes = []): User
+    {
+        $admin = User::factory()->create($attributes);
+        $admin->forceFill(['is_admin' => true])->save();
+
+        return $admin;
+    }
+}

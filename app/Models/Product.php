@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
+
+#[Fillable([
+    'category_id',
+    'name',
+    'description',
+    'specifications',
+    'price',
+    'compare_at_price',
+    'image_url',
+    'image_path',
+    'gallery_image_paths',
+    'badge',
+    'stock_quantity',
+    'is_featured',
+    'is_new',
+    'is_active',
+])]
+class Product extends Model
+{
+    public const MAX_IMAGES = 4;
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'integer',
+            'compare_at_price' => 'integer',
+            'stock_quantity' => 'integer',
+            'gallery_image_paths' => 'array',
+            'is_featured' => 'boolean',
+            'is_new' => 'boolean',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function getImageAttribute(): ?string
+    {
+        return $this->image_path
+            ? Storage::disk('public')->url($this->image_path)
+            : $this->image_url;
+    }
+
+    /** @return array<string, array{count: int, passed: bool}> */
+    public function contentChecks(): array
+    {
+        $specifications = $this->countWords($this->specifications);
+        $description = $this->countWords($this->description);
+        $images = count($this->gallery_image_paths ?? []) + (filled($this->image_path) || filled($this->image_url) ? 1 : 0);
+
+        return [
+            'specifications' => ['count' => $specifications, 'passed' => $specifications >= 150 && $specifications <= 240],
+            'description' => ['count' => $description, 'passed' => $description === 280],
+            'images' => ['count' => $images, 'passed' => $images >= 3 && $images <= self::MAX_IMAGES],
+        ];
+    }
+
+    private function countWords(?string $text): int
+    {
+        return preg_match_all("/[\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*(?:['’.\\-][\\p{L}\\p{N}][\\p{L}\\p{N}\\p{M}]*)*/u", $text ?? '') ?: 0;
+    }
+}

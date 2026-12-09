@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class CategoryController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.categories.index', [
+            'categories' => Category::query()->withCount('products')->orderBy('sort_order')->orderBy('name')->paginate(12),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.categories.create', [
+            'category' => new Category(['is_active' => true]),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validatedData($request);
+        $image = $data['image'] ?? null;
+        $imageUrl = $data['image_url'] ?? null;
+        unset($data['image'], $data['image_url'], $data['remove_image']);
+
+        if ($image) {
+            $data['image_path'] = $image->store('categories', 'public');
+        } elseif ($imageUrl) {
+            $data['image_url'] = $imageUrl;
+        }
+
+        $category = Category::query()->create($data);
+
+        return redirect()->route('admin.categories.index')->with('success', "{$category->name} was added.");
+    }
+
+    public function edit(Category $category): View
+    {
+        return view('admin.categories.edit', compact('category'));
+    }
+
+    public function update(Request $request, Category $category): RedirectResponse
+    {
+        $data = $this->validatedData($request, $category);
+        $image = $data['image'] ?? null;
+        $imageUrl = $data['image_url'] ?? null;
+        $removeImage = $request->boolean('remove_image');
+        $oldImagePath = $category->image_path;
+        unset($data['image'], $data['image_url'], $data['remove_image']);
+
+        if ($image) {
+            $data['image_path'] = $image->store('categories', 'public');
+            $data['image_url'] = null;
+        } elseif ($request->filled('image_url')) {
+            $data['image_path'] = null;
+            $data['image_url'] = $imageUrl;
+        } elseif ($removeImage) {
+            $data['image_path'] = null;
+            $data['image_url'] = null;
+        }
+
+        $category->update($data);
+
+        if ($oldImagePath && ($image || $request->filled('image_url') || $removeImage)) {
+            Storage::disk('public')->delete($oldImagePath);
+        }
+
+        return redirect()->route('admin.categories.index')->with('success', "{$category->name} was updated.");
+    }
+
+    public function destroy(Category $category): RedirectResponse
+    {
+        if ($category->products()->exists()) {
+            return back()->with('error', 'Move or delete this category’s products before deleting the category.');
+        }
+
+        $name = $category->name;
+        $imagePath = $category->image_path;
+        $category->delete();
+
+        if ($imagePath) {
+            Storage::disk('public')->delete($imagePath);
+        }
+
+        return redirect()->route('admin.categories.index')->with('success', "{$name} was deleted.");
+    }
+
+    private function validatedData(Request $request, ?Category $category = null): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('categories', 'name')->ignore($category)],
+            'description' => ['nullable', 'string', 'max:160'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
+            'image_url' => ['nullable', 'url', 'max:2048'],
+            'remove_image' => ['sometimes', 'boolean'],
+            'sort_order' => ['required', 'integer', 'min:0', 'max:65535'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $data['slug'] = Str::slug($data['name']);
+        $data['is_active'] = $request->boolean('is_active');
+
+        return $data;
+    }
+}

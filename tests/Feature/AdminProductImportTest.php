@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\StorefrontSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+class AdminProductImportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(StorefrontSeeder::class);
+    }
+
+    public function test_product_import_requires_an_admin_account(): void
+    {
+        $this->get(route('admin.products.import'))
+            ->assertRedirect(route('admin.login'));
+
+        $this->get(route('admin.products.import.template'))
+            ->assertRedirect(route('admin.login'));
+
+        $this->post(route('admin.products.import.store'))
+            ->assertRedirect(route('admin.login'));
+    }
+
+    public function test_admin_can_download_an_excel_compatible_product_import_template(): void
+    {
+        $response = $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.import.template'));
+
+        $response->assertDownload('product-import-template.csv');
+        $this->assertSame(
+            "name,category,price,stock_quantity,description,compare_at_price,badge,is_active,is_featured,is_new\n",
+            $response->streamedContent(),
+        );
+    }
+
+    public function test_products_page_shows_a_direct_excel_template_download_button(): void
+    {
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.index'))
+            ->assertOk()
+            ->assertSee('Download Excel template')
+            ->assertSee(route('admin.products.import.template'));
+    }
+
+    public function test_admin_can_import_and_update_products_from_csv(): void
+    {
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.import'))
+            ->assertOk()
+            ->assertSee('Import products');
+
+        $this->post(route('admin.products.import.store'), [
+            'file' => UploadedFile::fake()->createWithContent(
+                'products.csv',
+                "name,category,price,stock_quantity,description,compare_at_price,badge,is_active,is_featured,is_new\n".
+                "New Keyboard,Peripherals,4500,12,Compact keyboard,,New,1,0,1\n".
+                "HP EliteBook 840 G11,Laptops,160000,15,Updated description,,Top pick,1,0,1\n",
+            ),
+        ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHas('success', 'Product import complete: 1 created, 1 updated.');
+
+        $this->assertDatabaseHas('products', [
+            'name' => 'New Keyboard',
+            'price' => 4500,
+            'stock_quantity' => 12,
+            'is_featured' => false,
+            'is_new' => true,
+        ]);
+        $this->assertDatabaseHas('products', [
+            'name' => 'HP EliteBook 840 G11',
+            'price' => 160000,
+            'stock_quantity' => 15,
+            'description' => 'Updated description',
+            'compare_at_price' => 168000,
+            'is_featured' => false,
+            'is_new' => true,
+        ]);
+    }
+
+    public function test_invalid_csv_rows_reject_the_entire_import(): void
+    {
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.import'))
+            ->post(route('admin.products.import.store'), [
+                'file' => UploadedFile::fake()->createWithContent(
+                    'products.csv',
+                    "name,category,price,stock_quantity\n".
+                    "Should Not Be Added,Peripherals,4500,12\n".
+                    "Invalid Product,Laptops,not-a-price,2\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.products.import'))
+            ->assertSessionHasErrors('file');
+
+        $this->assertDatabaseMissing('products', ['name' => 'Should Not Be Added']);
+        $this->assertDatabaseMissing('products', ['name' => 'Invalid Product']);
+    }
+
+    private function makeAdmin(): User
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_admin' => true])->save();
+
+        return $admin;
+    }
+}
