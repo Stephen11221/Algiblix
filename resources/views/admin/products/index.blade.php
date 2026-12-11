@@ -10,6 +10,11 @@
             <a class="admin-button admin-button--template" href="{{ route('admin.products.import.template') }}">Download Excel template <span>↓</span></a>
             <a class="admin-button admin-button--light" href="{{ route('admin.products.import') }}">Import CSV <span>↑</span></a>
             <a class="admin-button admin-button--dark" href="{{ route('admin.products.create') }}">Add a product <span>+</span></a>
+        </div>
+    </div>
+    <section class="admin-panel">
+        <div class="admin-toolbar admin-toolbar--catalog-actions">
+            <a class="admin-link" href="{{ route('admin.products.incomplete') }}">Check incomplete products →</a>
             @if ($hasProducts)
                 <form method="POST" action="{{ route('admin.products.destroy-all') }}" data-confirm="Permanently delete every product in the catalogue, including hidden products and products outside the current search?">
                     @csrf
@@ -18,9 +23,6 @@
                 </form>
             @endif
         </div>
-    </div>
-    <section class="admin-panel">
-        <div class="admin-toolbar"><a class="admin-link" href="{{ route('admin.products.incomplete') }}">Check incomplete products →</a></div>
         <form class="admin-toolbar" method="GET" action="{{ route('admin.products.index') }}">
             <label class="admin-search"><span aria-hidden="true">⌕</span><input name="search" value="{{ $search }}" placeholder="Find a product..." aria-label="Search products"></label>
             <span class="admin-result-count">{{ $products->total() }} {{ Str::plural('product', $products->total()) }}</span>

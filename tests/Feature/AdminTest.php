@@ -32,12 +32,14 @@ class AdminTest extends TestCase
         $this->get('/admin')->assertRedirect(route('admin.login'));
         $this->get(route('admin.slides.index'))->assertRedirect(route('admin.login'));
         $this->delete(route('admin.products.destroy-all'))->assertRedirect(route('admin.login'));
+        $this->delete(route('admin.categories.destroy-empty'))->assertRedirect(route('admin.login'));
 
         $this->actingAs(User::factory()->create())
             ->get('/admin')
             ->assertForbidden();
 
         $this->delete(route('admin.products.destroy-all'))->assertForbidden();
+        $this->delete(route('admin.categories.destroy-empty'))->assertForbidden();
     }
 
     public function test_admin_can_sign_in_and_sign_out(): void
@@ -174,6 +176,41 @@ class AdminTest extends TestCase
             ->assertRedirect(route('admin.categories.index'));
 
         $this->assertDatabaseMissing('categories', ['id' => $category->id]);
+    }
+
+    public function test_admin_can_delete_empty_categories_in_bulk_across_pages(): void
+    {
+        $disk = Storage::fake('public');
+        $emptyImage = 'categories/empty.jpg';
+        $usedImage = 'categories/laptops.jpg';
+        $disk->put($emptyImage, 'image');
+        $disk->put($usedImage, 'image');
+        $laptops = Category::query()->where('name', 'Laptops')->firstOrFail();
+        $laptops->update(['image_path' => $usedImage]);
+        $laptops->products()->update(['is_active' => false]);
+        $productCount = Product::query()->count();
+
+        foreach (range(1, 13) as $number) {
+            Category::query()->create([
+                'name' => "Empty category {$number}",
+                'slug' => "empty-category-{$number}",
+                'image_path' => $number === 13 ? $emptyImage : null,
+            ]);
+        }
+
+        $index = route('admin.categories.index');
+        $delete = route('admin.categories.destroy-empty');
+        $this->actingAs($this->makeAdmin())->get($index)->assertOk()->assertSee('Delete all empty categories');
+
+        $this->delete($delete)->assertRedirect($index)->assertSessionHas('success');
+
+        $this->assertSame(0, Category::query()->doesntHave('products')->count());
+        $this->assertModelExists($laptops);
+        $this->assertDatabaseCount('products', $productCount);
+        $disk->assertMissing($emptyImage);
+        $disk->assertExists($usedImage);
+
+        $this->delete($delete)->assertRedirect($index)->assertSessionHas('error', 'There are no empty categories to delete.');
     }
 
     public function test_product_validation_rejects_a_comparison_price_below_the_sale_price(): void

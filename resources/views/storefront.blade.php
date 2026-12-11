@@ -1,6 +1,7 @@
 <!doctype html>
 @php
     $whatsAppUrl = 'https://wa.me/254722929971';
+    $pageTitle = $selectedProduct['name'] ?? ($isCatalog ? $activeCategory?->name ?? 'Catalog' : null);
 @endphp
 <html lang="en">
 <head>
@@ -8,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Shop computers, electronics and office supplies from Agilix, by Daromo General Supplies Ltd in Nairobi.">
     <meta name="theme-color" content="#151824">
-    <title>{{ $isCatalog ? ($activeCategory?->name ?? 'Catalog').' | Agilix' : 'Agilix | Tech and office supplies in Nairobi' }}</title>
+    <title>{{ $pageTitle ? $pageTitle.' | Agilix' : 'Agilix | Tech and office supplies in Nairobi' }}</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -40,7 +41,7 @@
             </div>
         </div>
         <nav class="shell site-nav" aria-label="Main navigation">
-            <a href="{{ route('home') }}" @if (! $isCatalog) aria-current="page" @endif>Home</a>
+            <a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Home</a>
             <details class="category-menu" data-category-menu>
                 <summary>Categories <span aria-hidden="true"></span></summary>
                 <div class="category-menu__panel">
@@ -66,7 +67,9 @@
     </header>
 
     <main id="main">
-        @if ($isCatalog)
+        @if ($selectedProduct)
+            @include('partials.product-detail', ['product' => $selectedProduct])
+        @elseif ($isCatalog)
             <section class="catalog shell" aria-labelledby="catalog-title">
                 <div class="catalog-heading">
                     <a class="text-link" href="{{ route('home') }}">← Home</a>

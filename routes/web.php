@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', StorefrontController::class)->name('home')->block();
 Route::get('/catalog', StorefrontController::class)->name('catalog')->block();
+Route::get('/products/{product}', StorefrontController::class)->whereNumber('product')->name('products.show')->block();
 
 Route::post('/cart/{product}', [CartController::class, 'store'])->whereNumber('product')->name('cart.store')->block();
 Route::patch('/cart/{product}', [CartController::class, 'update'])->whereNumber('product')->name('cart.update')->block();
@@ -35,6 +36,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/categories/import/template', [CategoryImportController::class, 'template'])->name('categories.import.template');
         Route::get('/categories/import', [CategoryImportController::class, 'create'])->name('categories.import');
         Route::post('/categories/import', [CategoryImportController::class, 'store'])->name('categories.import.store');
+        Route::delete('/categories', [CategoryController::class, 'destroyEmpty'])->name('categories.destroy-empty');
         Route::resource('products', ProductController::class)->except('show');
         Route::resource('categories', CategoryController::class)->except('show');
     });

@@ -12,13 +12,18 @@ use Illuminate\Support\Facades\Storage;
 
 class StorefrontController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request, ?string $product = null): View
     {
+        $isHome = $request->routeIs('home');
         $isCatalog = $request->routeIs('catalog');
         $category = $request->query('category');
         $category = is_string($category) ? $category : '';
         $search = $request->query('q');
         $search = is_string($search) ? mb_substr(trim($search), 0, 120) : '';
+
+        $products = Product::query()->visibleOnStorefront()->with('category');
+        $selectedProduct = $product === null ? null : (clone $products)->findOrFail($product);
+        $products->latest()->orderByDesc('id');
 
         $categories = Category::query()
             ->where('is_active', true)
@@ -26,12 +31,6 @@ class StorefrontController extends Controller
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
-
-        $products = Product::query()
-            ->visibleOnStorefront()
-            ->with('category')
-            ->latest()
-            ->orderByDesc('id');
 
         $cart = $request->session()->get('cart', []);
         $cartItems = $cart === [] ? collect() : Product::query()
@@ -65,9 +64,16 @@ class StorefrontController extends Controller
             'activeCategory' => $categories->firstWhere('slug', $category),
             'search' => $search,
             'catalogProducts' => $catalogProducts,
+            'selectedProduct' => $selectedProduct === null ? null : $this->productForStorefront($selectedProduct) + [
+                'categorySlug' => $selectedProduct->category->slug,
+                'gallery' => array_map(
+                    fn (string $path) => Storage::disk('public')->url($path),
+                    array_filter($selectedProduct->gallery_image_paths ?? [], fn ($path) => filled($path)),
+                ),
+            ],
             'cartItems' => $cartItems,
             'cartMaxQuantity' => CartController::MAX_QUANTITY,
-            'slides' => $isCatalog ? collect() : HomepageSlide::query()
+            'slides' => ! $isHome ? collect() : HomepageSlide::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('id')
@@ -81,9 +87,9 @@ class StorefrontController extends Controller
                     'image' => $slide->image,
                 ]),
             'categories' => $categories,
-            'featuredProducts' => $isCatalog ? collect() : (clone $products)->where('is_featured', true)->limit(4)
+            'featuredProducts' => ! $isHome ? collect() : (clone $products)->where('is_featured', true)->limit(4)
                 ->get()->map($this->productForStorefront(...)),
-            'newArrivals' => $isCatalog ? collect() : (clone $products)->where('is_new', true)->limit(4)
+            'newArrivals' => ! $isHome ? collect() : (clone $products)->where('is_new', true)->limit(4)
                 ->get()->map($this->productForStorefront(...)),
         ]);
     }

@@ -60,7 +60,6 @@ button { color: inherit; }
 .admin-page-heading--products .admin-button--template:hover { background: #f1f1ec; }
 .admin-page-heading__actions { display: flex; gap: 9px; }
 .admin-page-heading--products .admin-page-heading__actions { flex-wrap: wrap; }
-.admin-page-heading__actions > form { display: flex; }
 .admin-eyebrow { display: inline-block; }
 .admin-page-heading h1 { margin: 9px 0 7px; font-family: var(--admin-display); font-size: clamp(26px, 3.4vw, 37px); font-weight: 700; line-height: 1.15; letter-spacing: -.065em; }
 .admin-page-heading h1 > span, .admin-quick-panel h2 > span { color: #c6ae00; }
@@ -120,6 +119,7 @@ button { color: inherit; }
 .admin-field .admin-product-gallery input, .admin-field .admin-image-remove input { width: 14px; height: 14px; min-height: 0; padding: 0; accent-color: var(--admin-ink); }
 .admin-page-heading + .admin-panel { overflow: hidden; }
 .admin-toolbar { display: flex; min-height: 62px; align-items: center; gap: 13px; padding: 11px 17px; border-bottom: 1px solid var(--admin-line); }
+.admin-toolbar--catalog-actions { justify-content: space-between; }
 .admin-search { display: flex; width: min(310px, 70%); height: 35px; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--admin-line); border-radius: 3px; }
 .admin-search > span { color: var(--admin-muted); font-size: 19px; }
 .admin-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 10px; }
@@ -206,7 +206,6 @@ button { color: inherit; }
     .admin-page-heading h1 { font-size: 29px; }
     .admin-page-heading__actions { width: 100%; flex-direction: column; }
     .admin-page-heading .admin-button { align-self: stretch; }
-    .admin-page-heading__actions > form > .admin-button { width: 100%; }
     .admin-stat-grid { grid-template-columns: 1fr; gap: 9px; }
     .admin-stat-card { min-height: 105px; padding: 15px; }
     .admin-stat-card > strong { margin: 10px 0 3px; font-size: 25px; }

@@ -13,6 +13,16 @@
         </div>
     </div>
     <section class="admin-panel">
+        @if ($categories->total() > 0)
+            <div class="admin-toolbar admin-toolbar--catalog-actions">
+                <span class="admin-result-count">Categories with products are kept.</span>
+                <form method="POST" action="{{ route('admin.categories.destroy-empty') }}" data-confirm="Permanently delete every empty category, including categories on other pages? Categories with products will be kept.">
+                    @csrf
+                    @method('DELETE')
+                    <button class="admin-button admin-button--danger" type="submit">Delete all empty categories</button>
+                </form>
+            </div>
+        @endif
         @if ($categories->isEmpty())
             <div class="admin-empty"><strong>No categories yet.</strong><p>Create a category before adding products.</p><a class="admin-link" href="{{ route('admin.categories.create') }}">Create your first category →</a></div>
         @else

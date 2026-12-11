@@ -84,6 +84,23 @@ if (controls) {
     scheduleSlide();
 }
 
+const productGallery = document.querySelector('[data-product-gallery]');
+
+if (productGallery) {
+    const mainImage = productGallery.querySelector('[data-product-main-image]');
+    const thumbnails = productGallery.querySelectorAll('[data-product-thumbnail]');
+
+    thumbnails.forEach((thumbnail) => thumbnail.addEventListener('click', (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+        event.preventDefault();
+        mainImage.src = thumbnail.href;
+        mainImage.alt = thumbnail.querySelector('img').alt;
+        productGallery.querySelector('[aria-current]')?.removeAttribute('aria-current');
+        thumbnail.setAttribute('aria-current', 'true');
+    }));
+}
+
 const quoteForm = document.querySelector('#quote');
 
 if (quoteForm) {

@@ -7,6 +7,7 @@ use App\Models\Category;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -94,6 +95,26 @@ class CategoryController extends Controller
         }
 
         return redirect()->route('admin.categories.index')->with('success', "{$name} was deleted.");
+    }
+
+    public function destroyEmpty(): RedirectResponse
+    {
+        $deleted = DB::transaction(function () {
+            return Category::query()->doesntHave('products')->lockForUpdate()->get()
+                ->filter(fn (Category $category) => $category->delete());
+        }, 3);
+
+        $redirect = redirect()->route('admin.categories.index');
+
+        if ($deleted->isEmpty()) {
+            return $redirect->with('error', 'There are no empty categories to delete.');
+        }
+
+        Storage::disk('public')->delete($deleted->pluck('image_path')->filter()->unique()->values()->all());
+
+        $count = $deleted->count();
+
+        return $redirect->with('success', "Deleted {$count} empty ".Str::plural('category', $count).'.');
     }
 
     private function validatedData(Request $request, ?Category $category = null): array

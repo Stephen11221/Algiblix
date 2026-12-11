@@ -99,6 +99,50 @@ class StorefrontTest extends TestCase
             ->assertDontSee('Logitech MX Keys S');
     }
 
+    public function test_product_cards_link_to_a_public_detail_page_with_purchase_actions(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $product->update([
+            'description' => 'Full laptop description.',
+            'specifications' => '32 GB memory and a 512 GB solid state drive.',
+            'gallery_image_paths' => ['products/elitebook-side.webp'],
+        ]);
+        $page = route('products.show', $product);
+
+        foreach ([route('home'), route('catalog')] as $storefront) {
+            $this->get($storefront)->assertOk()
+                ->assertSee('href="'.$page.'" aria-label="View HP EliteBook 840 G11"', false)
+                ->assertSee('href="'.$page.'">HP EliteBook 840 G11</a>', false);
+        }
+
+        $this->get($page)->assertOk()
+            ->assertSee('HP EliteBook 840 G11 | Agilix')
+            ->assertSee('Full laptop description.')
+            ->assertSee('32 GB memory and a 512 GB solid state drive.')
+            ->assertSee('/storage/products/elitebook-side.webp')
+            ->assertSee('KSh 158,000')
+            ->assertSee('Add to cart, HP EliteBook 840 G11')
+            ->assertSee('Request a quote for HP EliteBook 840 G11');
+
+        $this->from($page)->post(route('cart.store', $product))->assertRedirect($page.'#cart');
+        $this->get($page)->assertSee('1 × HP EliteBook 840 G11');
+    }
+
+    public function test_direct_product_links_hide_unpublished_and_nonexistent_products(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $page = route('products.show', $product);
+
+        $product->update(['is_active' => false]);
+        $this->get($page)->assertNotFound();
+
+        $product->update(['is_active' => true]);
+        $product->category->update(['is_active' => false]);
+        $this->get($page)->assertNotFound();
+
+        $this->get(route('products.show', 999999))->assertNotFound();
+    }
+
     public function test_catalog_card_discloses_the_full_description_after_a_short_preview(): void
     {
         $description = 'Replacement board for the HP ZBook. '.str_repeat('Check the part number before ordering. ', 8).'Ask about <board> compatibility.';
@@ -125,7 +169,8 @@ class StorefrontTest extends TestCase
 
     public function test_catalog_displays_published_products_with_missing_details(): void
     {
-        Product::query()->where('name', 'HP ProBook 440 G10')->update([
+        $product = Product::query()->where('name', 'HP ProBook 440 G10')->firstOrFail();
+        $product->update([
             'description' => null,
             'specifications' => null,
             'image_path' => null,
@@ -139,6 +184,10 @@ class StorefrontTest extends TestCase
             ->assertSee('No image available')
             ->assertSee('Add to cart, HP ProBook 440 G10')
             ->assertSee('Request a quote');
+
+        $this->get(route('products.show', $product))->assertOk()
+            ->assertSee('HP ProBook 440 G10')
+            ->assertSee('No image available');
     }
 
     public function test_product_card_uses_available_specs_and_gallery_image_when_primary_details_are_missing(): void
