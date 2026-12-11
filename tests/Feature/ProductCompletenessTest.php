@@ -99,6 +99,26 @@ class ProductCompletenessTest extends TestCase
         Storage::disk('public')->assertMissing($oldPaths[2]);
     }
 
+    public function test_admin_can_delete_a_product_from_the_incomplete_report(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $report = route('admin.products.incomplete', ['search' => 'being reviewed']);
+        $delete = route('admin.products.destroy', $product);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get($report)
+            ->assertOk()
+            ->assertSee('action="'.$delete.'"', false)
+            ->assertSee('Delete '.$product->name);
+
+        $this->delete($delete, ['return_to' => 'incomplete', 'search' => 'being reviewed'])
+            ->assertRedirect($report)
+            ->assertSessionHas('success', $product->name.' was deleted.');
+
+        $this->assertModelMissing($product);
+        $this->get($report)->assertOk()->assertDontSee($delete);
+    }
+
     private function productData(): array
     {
         $category = Category::query()->create(['name' => 'Audit category', 'slug' => 'audit-category']);

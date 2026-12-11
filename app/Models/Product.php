@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -26,6 +28,13 @@ use Illuminate\Support\Facades\Storage;
 class Product extends Model
 {
     public const MAX_IMAGES = 4;
+
+    #[Scope]
+    protected function visibleOnStorefront(Builder $query): Builder
+    {
+        return $query->where('is_active', true)
+            ->whereRelation('category', 'is_active', true);
+    }
 
     protected function casts(): array
     {

@@ -62,7 +62,7 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('success', "{$product->name} was updated.");
     }
 
-    public function destroy(Product $product): RedirectResponse
+    public function destroy(Request $request, Product $product): RedirectResponse
     {
         $name = $product->name;
         $imagePaths = DB::transaction(function () use ($product): array {
@@ -74,6 +74,13 @@ class ProductController extends Controller
         });
 
         Storage::disk('public')->delete($imagePaths);
+
+        if ($request->input('return_to') === 'incomplete') {
+            $search = $request->input('search');
+            $filters = is_string($search) && $search !== '' ? ['search' => mb_substr($search, 0, 120)] : [];
+
+            return redirect()->route('admin.products.incomplete', $filters)->with('success', "{$name} was deleted.");
+        }
 
         return redirect()->route('admin.products.index')->with('success', "{$name} was deleted.");
     }

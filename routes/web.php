@@ -8,11 +8,16 @@ use App\Http\Controllers\Admin\HomepageSlideController;
 use App\Http\Controllers\Admin\IncompleteProductController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductImportController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', StorefrontController::class)->name('home');
-Route::get('/catalog', StorefrontController::class)->name('catalog');
+Route::get('/', StorefrontController::class)->name('home')->block();
+Route::get('/catalog', StorefrontController::class)->name('catalog')->block();
+
+Route::post('/cart/{product}', [CartController::class, 'store'])->whereNumber('product')->name('cart.store')->block();
+Route::patch('/cart/{product}', [CartController::class, 'update'])->whereNumber('product')->name('cart.update')->block();
+Route::delete('/cart/{product}', [CartController::class, 'destroy'])->whereNumber('product')->name('cart.destroy')->block();
 
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');

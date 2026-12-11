@@ -26,11 +26,22 @@ class StorefrontController extends Controller
             ->get();
 
         $products = Product::query()
-            ->where('is_active', true)
-            ->whereHas('category', fn ($query) => $query->where('is_active', true))
+            ->visibleOnStorefront()
             ->with('category')
             ->latest()
             ->orderByDesc('id');
+
+        $cart = $request->session()->get('cart', []);
+        $cartItems = $cart === [] ? collect() : Product::query()
+            ->visibleOnStorefront()
+            ->whereKey(array_keys($cart))
+            ->get(['id', 'name', 'price'])
+            ->map(fn (Product $product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'quantity' => $cart[$product->id],
+                'subtotal' => $product->price * $cart[$product->id],
+            ]);
 
         $catalogProducts = null;
 
@@ -52,6 +63,8 @@ class StorefrontController extends Controller
             'activeCategory' => $categories->firstWhere('slug', $category),
             'search' => $search,
             'catalogProducts' => $catalogProducts,
+            'cartItems' => $cartItems,
+            'cartMaxQuantity' => CartController::MAX_QUANTITY,
             'slides' => $isCatalog ? collect() : HomepageSlide::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
@@ -73,10 +86,11 @@ class StorefrontController extends Controller
         ]);
     }
 
-    /** @return array{name: string, description: string, price: int, oldPrice: ?int, label: ?string, image: ?string, category: string} */
+    /** @return array{id: int, name: string, description: string, price: int, oldPrice: ?int, label: ?string, image: ?string, category: string} */
     private function productForStorefront(Product $product): array
     {
         return [
+            'id' => $product->id,
             'name' => $product->name,
             'description' => $product->description ?? '',
             'price' => $product->price,

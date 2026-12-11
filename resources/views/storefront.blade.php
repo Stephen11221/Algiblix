@@ -1,4 +1,7 @@
 <!doctype html>
+@php
+    $whatsAppUrl = 'https://wa.me/254722929971';
+@endphp
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -58,6 +61,7 @@
             <a href="{{ route('home') }}#featured">Promoted products</a>
             <a href="{{ route('catalog') }}" @if ($isCatalog) aria-current="page" @endif>All products</a>
             <a class="site-nav__contact" href="#visit">Visit us</a>
+            <a class="site-nav__cart" href="#cart">Cart ({{ $cartItems->sum('quantity') }})</a>
         </nav>
     </header>
 
@@ -195,6 +199,8 @@
             @endif
         @endif
 
+        @include('partials.cart', ['cartItems' => $cartItems, 'maxQuantity' => $cartMaxQuantity])
+
         <section class="contact-section" id="visit" aria-labelledby="visit-title">
             <div class="shell contact-grid">
                 <div class="contact-info">
@@ -204,7 +210,7 @@
                     <p><a href="tel:+254711983355">+254 711 983 355</a><br><a href="mailto:azizkassim8@gmail.com">azizkassim8@gmail.com</a></p>
                     <a class="text-link" href="https://www.google.com/maps/search/?api=1&amp;query=Iconic+Business+Plaza+Moi+Avenue+Nairobi" target="_blank" rel="noopener">Open in Google Maps <span aria-hidden="true">↗</span></a>
                 </div>
-                <form class="quote-form" id="quote" aria-labelledby="quote-title">
+                <form class="quote-form" id="quote" action="{{ $whatsAppUrl }}" aria-labelledby="quote-title">
                     <h2 id="quote-title">Request a quote</h2>
                     <div class="quote-form__row">
                         <div><label for="name">Your name</label><input id="name" required autocomplete="name"></div>
@@ -234,7 +240,7 @@
     <footer class="site-footer">
         <div class="shell footer-inner">
             <span>&copy; {{ now()->year }} Daromo General Supplies Ltd, trading as Agilix</span>
-            <a href="https://wa.me/254711983355" target="_blank" rel="noopener">WhatsApp us <span aria-hidden="true">↗</span></a>
+            <a href="{{ $whatsAppUrl }}" target="_blank" rel="noopener">WhatsApp us <span aria-hidden="true">↗</span></a>
         </div>
     </footer>
 </body>

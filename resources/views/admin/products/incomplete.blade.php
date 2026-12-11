@@ -38,7 +38,7 @@
                             <th scope="col">Specifications · 150–240 words</th>
                             <th scope="col">Description · 280 words</th>
                             <th scope="col">Images · 3–4</th>
-                            <th scope="col">Action</th>
+                            <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -54,7 +54,18 @@
                                         </span>
                                     </td>
                                 @endforeach
-                                <td><a class="admin-link" href="{{ route('admin.products.edit', $product) }}">Edit product</a></td>
+                                <td>
+                                    <div class="admin-row-actions">
+                                        <a href="{{ route('admin.products.edit', $product) }}">Edit product</a>
+                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete {{ $product->name }}? This can’t be undone.">
+                                            @csrf
+                                            @method('DELETE')
+                                            <input type="hidden" name="return_to" value="incomplete">
+                                            <input type="hidden" name="search" value="{{ $search }}">
+                                            <button type="submit" aria-label="Delete {{ $product->name }}">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>

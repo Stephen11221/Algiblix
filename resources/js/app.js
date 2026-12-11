@@ -116,22 +116,29 @@ if (quoteForm) {
         ].join('\n');
     }
 
+    function appendQuoteItems(products) {
+        const items = itemsInput.value.trim().split('\n').filter(Boolean);
+        const newItems = products.filter((product) => !items.includes(product));
+        if (newItems.length) itemsInput.value = [...items, ...newItems].join('\n');
+    }
+
     document.querySelectorAll('[data-quote-product]').forEach((link) => {
         link.addEventListener('click', () => {
-            const product = link.dataset.quoteProduct;
-            const items = itemsInput.value.trim().split('\n').filter(Boolean);
-
-            if (!items.includes(product)) {
-                itemsInput.value = [...items, product].join('\n');
-            }
-
+            appendQuoteItems([link.dataset.quoteProduct]);
             categoryInput.value = link.dataset.quoteCategory;
         });
     });
 
+    const cartQuoteLink = document.querySelector('[data-quote-cart]');
+    cartQuoteLink?.addEventListener('click', () => {
+        appendQuoteItems(cartQuoteLink.dataset.quoteCart.split('\n'));
+    });
+
     quoteForm.addEventListener('submit', (event) => {
         event.preventDefault();
-        window.open(`https://wa.me/254711983355?text=${encodeURIComponent(quoteMessage())}`, '_blank', 'noopener');
+        const url = new URL(quoteForm.action);
+        url.searchParams.set('text', quoteMessage());
+        window.open(url.href, '_blank', 'noopener');
     });
 
     emailLink.addEventListener('click', (event) => {

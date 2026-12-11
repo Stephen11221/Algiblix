@@ -32,6 +32,7 @@ class StorefrontTest extends TestCase
             ->assertSee(route('catalog', ['category' => 'laptops']))
             ->assertSee('Promoted products')
             ->assertSee('HP EliteBook 840 G11')
+            ->assertSee('Add to cart, HP EliteBook 840 G11')
             ->assertSee('Request a quote')
             ->assertSee('WhatsApp us');
     }
@@ -93,7 +94,97 @@ class StorefrontTest extends TestCase
         $this->get(route('catalog', ['category' => 'laptops', 'q' => 'probook']))
             ->assertOk()
             ->assertSee('HP ProBook 440 G10')
+            ->assertSee('Add to cart, HP ProBook 440 G10')
             ->assertDontSee('HP EliteBook 840 G11')
             ->assertDontSee('Logitech MX Keys S');
+    }
+
+    public function test_catalog_card_discloses_the_full_description_after_a_short_preview(): void
+    {
+        $description = 'Replacement board for the HP ZBook. '.str_repeat('Check the part number before ordering. ', 8).'Ask about <board> compatibility.';
+
+        Product::query()->where('name', 'HP ProBook 440 G10')->update([
+            'description' => $description,
+            'image_url' => null,
+        ]);
+
+        $this->get(route('catalog', ['q' => 'HP ProBook 440 G10']))
+            ->assertOk()
+            ->assertSee('No image available')
+            ->assertSeeInOrder([
+                '<details',
+                '<summary',
+                'Replacement board for the HP ZBook. Check the part number before ordering. Check the part number…',
+                'Read full description',
+                '</summary>',
+                e($description),
+                '</details>',
+                'Request a quote',
+            ], false);
+    }
+
+    public function test_adding_a_product_again_increases_its_quantity_across_storefront_pages(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $catalog = route('catalog', ['category' => 'laptops']);
+
+        $this->from(route('home'))->post(route('cart.store', $product))
+            ->assertRedirect(route('home').'#cart');
+        $this->from($catalog)->post(route('cart.store', $product))
+            ->assertRedirect($catalog.'#cart');
+
+        $product->update(['price' => 160000]);
+
+        $this->get($catalog)
+            ->assertOk()
+            ->assertSee('Cart (2)')
+            ->assertSee('2 × HP EliteBook 840 G11')
+            ->assertSee('Subtotal KSh 320,000');
+    }
+
+    public function test_cart_quantity_can_be_updated_and_the_item_removed(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $catalog = route('catalog');
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->from($catalog)->patch(route('cart.update', $product), ['quantity' => 3])
+            ->assertRedirect($catalog.'#cart');
+
+        $this->get($catalog)->assertSee('3 × HP EliteBook 840 G11');
+
+        $this->delete(route('cart.destroy', $product))->assertRedirect($catalog.'#cart');
+
+        $this->get($catalog)->assertSee('Your cart is empty.');
+    }
+
+    public function test_cart_rejects_invalid_quantities_and_updates_to_items_it_does_not_contain(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $catalog = route('catalog');
+        $update = route('cart.update', $product);
+
+        $this->patch($update, ['quantity' => 3])->assertNotFound();
+
+        $this->withSession(['cart' => [$product->id => 2]])
+            ->from($catalog)->patch($update, ['quantity' => 0])
+            ->assertRedirect($catalog.'#cart')
+            ->assertSessionHasErrorsIn('cart', ['quantity']);
+
+        $this->get($catalog)->assertSee('Cart (2)');
+    }
+
+    public function test_cart_hides_products_whose_category_is_no_longer_active(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $product->category->update(['is_active' => false]);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post(route('cart.store', $product))->assertNotFound();
+
+        $this->get(route('catalog'))
+            ->assertOk()
+            ->assertSee('Your cart is empty.')
+            ->assertDontSee($product->name);
     }
 }
