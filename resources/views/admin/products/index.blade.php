@@ -10,6 +10,13 @@
             <a class="admin-button admin-button--template" href="{{ route('admin.products.import.template') }}">Download Excel template <span>↓</span></a>
             <a class="admin-button admin-button--light" href="{{ route('admin.products.import') }}">Import CSV <span>↑</span></a>
             <a class="admin-button admin-button--dark" href="{{ route('admin.products.create') }}">Add a product <span>+</span></a>
+            @if ($hasProducts)
+                <form method="POST" action="{{ route('admin.products.destroy-all') }}" data-confirm="Permanently delete every product in the catalogue, including hidden products and products outside the current search?">
+                    @csrf
+                    @method('DELETE')
+                    <button class="admin-button admin-button--danger" type="submit">Delete all products</button>
+                </form>
+            @endif
         </div>
     </div>
     <section class="admin-panel">

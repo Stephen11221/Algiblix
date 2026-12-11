@@ -123,6 +123,42 @@ class StorefrontTest extends TestCase
             ], false);
     }
 
+    public function test_catalog_displays_published_products_with_missing_details(): void
+    {
+        Product::query()->where('name', 'HP ProBook 440 G10')->update([
+            'description' => null,
+            'specifications' => null,
+            'image_path' => null,
+            'image_url' => null,
+            'gallery_image_paths' => null,
+            'is_new' => false,
+        ]);
+
+        $this->get(route('catalog', ['category' => 'laptops', 'q' => 'probook']))
+            ->assertOk()
+            ->assertSee('No image available')
+            ->assertSee('Add to cart, HP ProBook 440 G10')
+            ->assertSee('Request a quote');
+    }
+
+    public function test_product_card_uses_available_specs_and_gallery_image_when_primary_details_are_missing(): void
+    {
+        Product::query()->where('name', 'HP EliteBook 840 G11')->update([
+            'description' => null,
+            'specifications' => '32 GB memory with a 512 GB solid state drive.',
+            'image_path' => null,
+            'image_url' => null,
+            'gallery_image_paths' => ['products/elitebook-side.webp'],
+        ]);
+
+        foreach ([route('home'), route('catalog', ['q' => 'elitebook'])] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSee('/storage/products/elitebook-side.webp')
+                ->assertSee('32 GB memory with a 512 GB solid state drive.');
+        }
+    }
+
     public function test_adding_a_product_again_increases_its_quantity_across_storefront_pages(): void
     {
         $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();

@@ -31,10 +31,13 @@ class AdminTest extends TestCase
     {
         $this->get('/admin')->assertRedirect(route('admin.login'));
         $this->get(route('admin.slides.index'))->assertRedirect(route('admin.login'));
+        $this->delete(route('admin.products.destroy-all'))->assertRedirect(route('admin.login'));
 
         $this->actingAs(User::factory()->create())
             ->get('/admin')
             ->assertForbidden();
+
+        $this->delete(route('admin.products.destroy-all'))->assertForbidden();
     }
 
     public function test_admin_can_sign_in_and_sign_out(): void
@@ -109,6 +112,34 @@ class AdminTest extends TestCase
         $this->assertDatabaseMissing('products', ['id' => $product->id]);
     }
 
+    public function test_admin_can_delete_all_products_and_their_uploaded_images(): void
+    {
+        $disk = Storage::fake('public');
+
+        $admin = $this->makeAdmin();
+        $product = Product::query()->firstOrFail();
+        $imagePath = 'products/catalogue-image.jpg';
+        $galleryImagePath = 'products/catalogue-gallery-image.jpg';
+        $disk->put($imagePath, 'image');
+        $disk->put($galleryImagePath, 'gallery image');
+        $product->update([
+            'image_path' => $imagePath,
+            'gallery_image_paths' => [$galleryImagePath],
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.products.index'))
+            ->assertOk()
+            ->assertSee('Delete all products');
+
+        $this->delete(route('admin.products.destroy-all'))
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHas('success', 'All products were deleted.');
+
+        $this->assertDatabaseCount('products', 0);
+        $disk->assertMissing([$imagePath, $galleryImagePath]);
+    }
+
     public function test_admin_can_manage_categories_but_cannot_delete_a_category_with_products(): void
     {
         $admin = $this->makeAdmin();
@@ -164,7 +195,7 @@ class AdminTest extends TestCase
 
     public function test_admin_can_upload_and_replace_a_product_image(): void
     {
-        Storage::fake('public');
+        $disk = Storage::fake('public');
 
         $admin = $this->makeAdmin();
         $category = Category::query()->where('name', 'Laptops')->firstOrFail();
@@ -186,7 +217,7 @@ class AdminTest extends TestCase
 
         $this->assertNotNull($firstPath);
         $this->assertStringStartsWith('products/', $firstPath);
-        Storage::disk('public')->assertExists($firstPath);
+        $disk->assertExists($firstPath);
         $this->assertStringContainsString('/storage/'.$firstPath, $product->image);
 
         $this->get(route('home'))->assertOk();
@@ -202,8 +233,8 @@ class AdminTest extends TestCase
 
         $product->refresh();
         $this->assertNotSame($firstPath, $product->image_path);
-        Storage::disk('public')->assertMissing($firstPath);
-        Storage::disk('public')->assertExists($product->image_path);
+        $disk->assertMissing($firstPath);
+        $disk->assertExists($product->image_path);
 
         $replacementPath = $product->image_path;
 
@@ -217,12 +248,12 @@ class AdminTest extends TestCase
 
         $product->refresh();
         $this->assertNull($product->image_path);
-        Storage::disk('public')->assertMissing($replacementPath);
+        $disk->assertMissing($replacementPath);
     }
 
     public function test_admin_can_upload_and_remove_a_category_image(): void
     {
-        Storage::fake('public');
+        $disk = Storage::fake('public');
 
         $admin = $this->makeAdmin();
 
@@ -240,18 +271,18 @@ class AdminTest extends TestCase
         $imagePath = $category->image_path;
 
         $this->assertNotNull($imagePath);
-        Storage::disk('public')->assertExists($imagePath);
+        $disk->assertExists($imagePath);
         $this->get(route('home'))->assertOk();
 
         $this->delete(route('admin.categories.destroy', $category))
             ->assertRedirect(route('admin.categories.index'));
 
-        Storage::disk('public')->assertMissing($imagePath);
+        $disk->assertMissing($imagePath);
     }
 
     public function test_admin_can_create_update_and_delete_homepage_slides(): void
     {
-        Storage::fake('public');
+        $disk = Storage::fake('public');
 
         $admin = $this->makeAdmin();
 
@@ -273,7 +304,7 @@ class AdminTest extends TestCase
 
         $slide = HomepageSlide::query()->where('title', 'Meet your next laptop.')->firstOrFail();
         $this->assertNotNull($slide->image_path);
-        Storage::disk('public')->assertExists($slide->image_path);
+        $disk->assertExists($slide->image_path);
         $this->get(route('home'))->assertOk();
         $this->get(route('admin.slides.edit', $slide))
             ->assertOk()
@@ -293,7 +324,7 @@ class AdminTest extends TestCase
         $slide->refresh();
         $this->assertSame('A better laptop deal.', $slide->title);
         $this->assertSame($imagePath, $slide->image_path);
-        Storage::disk('public')->assertExists($imagePath);
+        $disk->assertExists($imagePath);
 
         $this->put(route('admin.slides.update', $slide), [
             'eyebrow' => 'Updated offer',
@@ -311,7 +342,7 @@ class AdminTest extends TestCase
             ->assertRedirect(route('admin.slides.index'));
 
         $this->assertDatabaseMissing('homepage_slides', ['id' => $slide->id]);
-        Storage::disk('public')->assertMissing($imagePath);
+        $disk->assertMissing($imagePath);
     }
 
     public function test_homepage_slide_rejects_unsafe_button_urls(): void
@@ -336,7 +367,7 @@ class AdminTest extends TestCase
 
     public function test_admin_image_uploads_reject_non_image_files(): void
     {
-        Storage::fake('public');
+        $disk = Storage::fake('public');
 
         $admin = $this->makeAdmin();
         $category = Category::query()->where('name', 'Laptops')->firstOrFail();
@@ -353,7 +384,7 @@ class AdminTest extends TestCase
             ->assertSessionHasErrors('image');
 
         $this->assertDatabaseMissing('products', ['name' => 'Invalid image upload']);
-        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame([], $disk->allFiles());
     }
 
     public function test_admin_creation_command_creates_an_admin_with_a_hashed_password(): void

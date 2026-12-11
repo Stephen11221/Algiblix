@@ -7,6 +7,8 @@ use App\Models\HomepageSlide;
 use App\Models\Product;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 
 class StorefrontController extends Controller
 {
@@ -86,17 +88,25 @@ class StorefrontController extends Controller
         ]);
     }
 
-    /** @return array{id: int, name: string, description: string, price: int, oldPrice: ?int, label: ?string, image: ?string, category: string} */
+    /** @return array{id: int, name: string, description: string, specifications: string, price: int, oldPrice: ?int, label: ?string, image: ?string, category: string} */
     private function productForStorefront(Product $product): array
     {
+        $image = $product->image;
+
+        if (blank($image)) {
+            $galleryPath = Arr::first($product->gallery_image_paths ?? [], fn ($path) => filled($path));
+            $image = $galleryPath ? Storage::disk('public')->url($galleryPath) : null;
+        }
+
         return [
             'id' => $product->id,
             'name' => $product->name,
             'description' => $product->description ?? '',
+            'specifications' => $product->specifications ?? '',
             'price' => $product->price,
             'oldPrice' => $product->compare_at_price,
             'label' => $product->badge,
-            'image' => $product->image,
+            'image' => $image,
             'category' => $product->category->name,
         ];
     }

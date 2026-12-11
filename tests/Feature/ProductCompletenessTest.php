@@ -54,7 +54,7 @@ class ProductCompletenessTest extends TestCase
 
     public function test_editing_product_content_updates_the_report_and_cleans_up_gallery_files(): void
     {
-        Storage::fake('public');
+        $disk = Storage::fake('public');
         $product = Product::query()->create($this->productData() + ['image_url' => 'https://example.com/main.jpg']);
         $report = route('admin.products.incomplete');
         $edit = route('admin.products.update', $product);
@@ -79,7 +79,7 @@ class ProductCompletenessTest extends TestCase
         $product->refresh();
         $oldPaths = $product->gallery_image_paths;
         $this->assertCount(3, $oldPaths);
-        Storage::disk('public')->assertExists($oldPaths);
+        $disk->assertExists($oldPaths);
         $this->get($report)->assertOk()->assertDontSee(route('admin.products.edit', $product));
         $this->get(route('admin.products.edit', $product))->assertOk()->assertSee($oldPaths[0]);
 
@@ -92,11 +92,11 @@ class ProductCompletenessTest extends TestCase
             ->assertRedirect(route('admin.products.index'));
 
         $this->assertSame([$oldPaths[2]], $product->refresh()->gallery_image_paths);
-        Storage::disk('public')->assertMissing(array_slice($oldPaths, 0, 2));
+        $disk->assertMissing(array_slice($oldPaths, 0, 2));
         $this->get($report)->assertOk()->assertSee($product->name)->assertSee('2 images · Needs review');
 
         $this->delete(route('admin.products.destroy', $product))->assertRedirect(route('admin.products.index'));
-        Storage::disk('public')->assertMissing($oldPaths[2]);
+        $disk->assertMissing($oldPaths[2]);
     }
 
     public function test_admin_can_delete_a_product_from_the_incomplete_report(): void

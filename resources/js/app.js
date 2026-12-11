@@ -35,21 +35,18 @@ if (controls) {
     const slides = [...slider.querySelectorAll('[data-hero-slide]')];
     const slideGroup = slider.querySelector('[data-hero-slides]');
     const dots = [...controls.querySelectorAll('[data-hero-go]')];
-    const rotationButton = controls.querySelector('[data-hero-toggle]');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let activeIndex = 0;
-    let rotating = !reducedMotion.matches;
-    let hovering = slider.matches(':hover');
+    let hasFocus = slider.matches(':focus-within');
     let timer;
 
     function scheduleSlide() {
         window.clearTimeout(timer);
+        const rotating = !reducedMotion.matches && !hasFocus && !document.hidden;
         slideGroup.setAttribute('aria-live', rotating ? 'off' : 'polite');
-        rotationButton.setAttribute('aria-label', rotating ? 'Pause slideshow' : 'Play slideshow');
-        rotationButton.textContent = rotating ? 'Ⅱ' : '▶';
 
-        if (rotating && !hovering && !document.hidden) {
-            timer = window.setTimeout(() => showSlide(activeIndex + 1), 6500);
+        if (rotating) {
+            timer = window.setTimeout(() => showSlide(activeIndex + 1), 30_000);
         }
     }
 
@@ -68,29 +65,19 @@ if (controls) {
     controls.querySelector('[data-hero-previous]').addEventListener('click', () => showSlide(activeIndex - 1));
     controls.querySelector('[data-hero-next]').addEventListener('click', () => showSlide(activeIndex + 1));
     dots.forEach((dot, index) => dot.addEventListener('click', () => showSlide(index)));
-    rotationButton.addEventListener('click', () => {
-        rotating = !rotating;
-        scheduleSlide();
-    });
-
-    slider.addEventListener('mouseenter', () => {
-        hovering = true;
-        scheduleSlide();
-    });
-    slider.addEventListener('mouseleave', () => {
-        hovering = false;
-        scheduleSlide();
-    });
     slider.addEventListener('focusin', (event) => {
-        if (slider.contains(event.relatedTarget) || event.target === rotationButton) return;
+        if (slider.contains(event.relatedTarget)) return;
 
-        rotating = false;
+        hasFocus = true;
         scheduleSlide();
     });
-    reducedMotion.addEventListener('change', (event) => {
-        if (event.matches) rotating = false;
+    slider.addEventListener('focusout', (event) => {
+        if (slider.contains(event.relatedTarget)) return;
+
+        hasFocus = false;
         scheduleSlide();
     });
+    reducedMotion.addEventListener('change', scheduleSlide);
     document.addEventListener('visibilitychange', scheduleSlide);
 
     controls.hidden = false;

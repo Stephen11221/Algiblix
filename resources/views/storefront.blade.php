@@ -135,7 +135,6 @@
                     </div>
                     @if ($heroSlides->count() > 1)
                         <div class="hero-controls" data-hero-controls hidden>
-                            <button type="button" data-hero-toggle aria-label="Pause slideshow">Ⅱ</button>
                             <button type="button" data-hero-previous aria-label="Previous slide">←</button>
                             @foreach ($heroSlides as $slide)
                                 <button class="hero-controls__dot" type="button" data-hero-go="{{ $loop->index }}" aria-label="Show slide {{ $loop->iteration }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"><span></span></button>

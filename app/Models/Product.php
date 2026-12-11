@@ -9,6 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string|null $image_path
+ * @property array<int, string>|null $gallery_image_paths
+ */
 #[Fillable([
     'category_id',
     'name',

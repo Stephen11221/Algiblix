@@ -29,13 +29,17 @@ class ProductController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        return view('admin.products.index', compact('products', 'search'));
+        return view('admin.products.index', [
+            'products' => $products,
+            'search' => $search,
+            'hasProducts' => Product::query()->exists(),
+        ]);
     }
 
     public function create(): View
     {
         return view('admin.products.create', [
-            'product' => new Product(['is_active' => true, 'stock_quantity' => 0]),
+            'product' => (new Product)->fill(['is_active' => true, 'stock_quantity' => 0]),
             'categories' => Category::query()->orderBy('name')->get(),
         ]);
     }
@@ -77,12 +81,34 @@ class ProductController extends Controller
 
         if ($request->input('return_to') === 'incomplete') {
             $search = $request->input('search');
-            $filters = is_string($search) && $search !== '' ? ['search' => mb_substr($search, 0, 120)] : [];
+            $filters = \is_string($search) && $search !== '' ? ['search' => mb_substr($search, 0, 120)] : [];
 
             return redirect()->route('admin.products.incomplete', $filters)->with('success', "{$name} was deleted.");
         }
 
         return redirect()->route('admin.products.index')->with('success', "{$name} was deleted.");
+    }
+
+    public function destroyAll(): RedirectResponse
+    {
+        $imagePaths = DB::transaction(function (): array {
+            $products = Product::query()->lockForUpdate()->get();
+            $imagePaths = [];
+
+            foreach ($products as $product) {
+                foreach (array_filter([$product->image_path, ...($product->gallery_image_paths ?? [])]) as $path) {
+                    $imagePaths[] = $path;
+                }
+
+                $product->delete();
+            }
+
+            return $imagePaths;
+        });
+
+        Storage::disk('public')->delete($imagePaths);
+
+        return redirect()->route('admin.products.index')->with('success', 'All products were deleted.');
     }
 
     private function saveProduct(array $data, ?int $productId = null): Product
@@ -99,7 +125,7 @@ class ProductController extends Controller
                 $gallery = array_values(array_diff($previousGallery, $data['remove_gallery_images'] ?? []));
                 $uploads = $data['gallery_images'] ?? [];
 
-                if (count($gallery) + count($uploads) > Product::MAX_IMAGES - 1) {
+                if (\count($gallery) + \count($uploads) > Product::MAX_IMAGES - 1) {
                     throw ValidationException::withMessages([
                         'gallery_images' => 'Keep at most three additional images. Select an existing image to remove before adding another.',
                     ]);
@@ -156,6 +182,8 @@ class ProductController extends Controller
 
     private function validatedData(Request $request, ?Product $product = null): array
     {
+        $maximumGalleryImages = Product::MAX_IMAGES - 1;
+
         return $request->validate([
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
             'name' => ['required', 'string', 'max:255', Rule::unique('products', 'name')->ignore($product)],
@@ -166,7 +194,7 @@ class ProductController extends Controller
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'remove_image' => ['sometimes', 'boolean'],
-            'gallery_images' => ['sometimes', 'array', 'max:'.(Product::MAX_IMAGES - 1)],
+            'gallery_images' => ['sometimes', 'array', "max:{$maximumGalleryImages}"],
             'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1536', 'dimensions:max_width=4000,max_height=4000'],
             'remove_gallery_images' => ['sometimes', 'array'],
             'remove_gallery_images.*' => ['required', 'string', 'max:255'],

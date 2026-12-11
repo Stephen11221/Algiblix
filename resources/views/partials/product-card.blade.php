@@ -1,6 +1,7 @@
 @php
     $description = trim($product['description']);
-    $preview = \Illuminate\Support\Str::limit($description, 100, '…', preserveWords: true);
+    $details = $description !== '' ? $description : trim($product['specifications']);
+    $preview = \Illuminate\Support\Str::limit($details, 100, '…', preserveWords: true);
 @endphp
 <article class="product-card">
     <div class="product-card__media">
@@ -16,17 +17,17 @@
     <div class="product-card__info">
         <span class="product-card__category">{{ $product['category'] }}</span>
         <h3>{{ $product['name'] }}</h3>
-        @if ($preview !== $description)
+        @if ($preview !== $details)
             <details class="product-card__description">
                 <summary>
                     <span class="product-card__preview">{{ $preview }}</span>
-                    <span class="product-card__expand">Read full description</span>
-                    <span class="product-card__collapse">Hide description</span>
+                    <span class="product-card__expand">{{ $description !== '' ? 'Read full description' : 'Read specifications' }}</span>
+                    <span class="product-card__collapse">{{ $description !== '' ? 'Hide description' : 'Hide specifications' }}</span>
                 </summary>
-                <p>{{ $description }}</p>
+                <p>{{ $details }}</p>
             </details>
-        @elseif ($description !== '')
-            <p>{{ $description }}</p>
+        @elseif ($details !== '')
+            <p>{{ $details }}</p>
         @endif
         <div class="product-card__price">
             <strong>KSh {{ number_format($product['price']) }}</strong>

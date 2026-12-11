@@ -31,6 +31,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
         Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import');
         Route::post('/products/import', [ProductImportController::class, 'store'])->name('products.import.store');
+        Route::delete('/products', [ProductController::class, 'destroyAll'])->name('products.destroy-all');
         Route::get('/categories/import/template', [CategoryImportController::class, 'template'])->name('categories.import.template');
         Route::get('/categories/import', [CategoryImportController::class, 'create'])->name('categories.import');
         Route::post('/categories/import', [CategoryImportController::class, 'store'])->name('categories.import.store');
