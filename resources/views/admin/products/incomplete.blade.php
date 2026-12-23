@@ -36,7 +36,7 @@
                             <th scope="col">Product</th>
                             <th scope="col">Category</th>
                             <th scope="col">Specifications · 150–240 words</th>
-                            <th scope="col">Description · 280 words</th>
+                            <th scope="col">Description · 270–300 words</th>
                             <th scope="col">Images · 3–4</th>
                             <th scope="col">Actions</th>
                         </tr>

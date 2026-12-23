@@ -44,7 +44,7 @@
         </div>
         <label class="admin-field">Badge<input name="badge" value="{{ old('badge', $product->badge) }}" maxlength="50" placeholder="e.g. Best seller">@error('badge')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <label class="admin-field admin-field--wide">Specifications<textarea name="specifications" rows="6" maxlength="10000">{{ old('specifications', $product->specifications) }}</textarea><small class="admin-field-hint">150–240 words for a complete product.</small>@error('specifications')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
-        <label class="admin-field admin-field--wide">Description<textarea name="description" rows="8" maxlength="10000">{{ old('description', $product->description) }}</textarea><small class="admin-field-hint">Exactly 280 words for a complete product.</small>@error('description')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
+        <label class="admin-field admin-field--wide">Description<textarea name="description" rows="8" maxlength="10000">{{ old('description', $product->description) }}</textarea><small class="admin-field-hint">270–300 words for a complete product.</small>@error('description')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
     </div>
     <div class="admin-check-grid">
         <label class="admin-check"><input name="is_active" type="checkbox" value="1" @checked(old('is_active', $product->is_active ?? true))><span><strong>Visible on storefront</strong><small>Customers can find and buy this product.</small></span></label>

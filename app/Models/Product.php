@@ -76,7 +76,7 @@ class Product extends Model
 
         return [
             'specifications' => ['count' => $specifications, 'passed' => $specifications >= 150 && $specifications <= 240],
-            'description' => ['count' => $description, 'passed' => $description === 280],
+            'description' => ['count' => $description, 'passed' => $description >= 270 && $description <= 300],
             'images' => ['count' => $images, 'passed' => $images >= 3 && $images <= self::MAX_IMAGES],
         ];
     }

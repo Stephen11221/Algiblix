@@ -23,12 +23,12 @@ class ProductCompletenessTest extends TestCase
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
     }
 
-    #[TestWith([150, 280, 3, true])]
-    #[TestWith([240, 280, 4, true])]
+    #[TestWith([150, 270, 3, true])]
+    #[TestWith([240, 300, 4, true])]
     #[TestWith([149, 280, 3, false])]
     #[TestWith([241, 280, 3, false])]
-    #[TestWith([150, 279, 3, false])]
-    #[TestWith([150, 281, 3, false])]
+    #[TestWith([150, 269, 3, false])]
+    #[TestWith([150, 301, 3, false])]
     #[TestWith([150, 280, 2, false])]
     #[TestWith([150, 280, 5, false])]
     public function test_report_only_displays_products_that_miss_a_requirement(int $specifications, int $description, int $images, bool $complete): void
