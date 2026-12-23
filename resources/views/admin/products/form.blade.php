@@ -11,7 +11,9 @@
         <label class="admin-field">Compare-at price (KSh)<input name="compare_at_price" type="number" min="0" step="1" value="{{ old('compare_at_price', $product->compare_at_price) }}">@error('compare_at_price')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <label class="admin-field">Stock quantity <span>*</span><input name="stock_quantity" type="number" min="0" step="1" value="{{ old('stock_quantity', $product->stock_quantity ?? 0) }}" required>@error('stock_quantity')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <div class="admin-field admin-field--wide">
-            <label for="product-image">Main product image</label>
+            <strong>Four-image product set</strong>
+            <small class="admin-field-hint">Add one main image below, then choose up to three additional images.</small>
+            <label for="product-image">Main product image (1 of 4)</label>
             @if ($product->image)
                 <img class="admin-image-preview" src="{{ $product->image }}" alt="Current image for {{ $product->name }}">
                 <label class="admin-check admin-image-remove"><input name="remove_image" type="checkbox" value="1" @checked(old('remove_image'))><span>Remove current image</span></label>
@@ -22,7 +24,7 @@
         </div>
         <label class="admin-field admin-field--wide">Or use an image URL<input name="image_url" type="url" value="{{ old('image_url', $product->image_url) }}" placeholder="https://example.com/product.jpg">@error('image_url')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <div class="admin-field admin-field--wide">
-            <label for="gallery-images">Additional product images</label>
+            <label for="gallery-images">Additional product images (2–4)</label>
             @if ($product->gallery_image_paths)
                 <div class="admin-product-gallery">
                     @foreach ($product->gallery_image_paths as $path)
