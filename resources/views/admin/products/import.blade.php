@@ -29,7 +29,7 @@
                 <strong>Required columns</strong>
                 <small class="admin-field-hint">name, category, price, stock_quantity</small>
                 <strong>Optional columns</strong>
-                <small class="admin-field-hint">description, compare_at_price, badge, is_active, is_featured, is_new</small>
+                <small class="admin-field-hint">description, specifications, compare_at_price, badge, is_active, is_featured, is_new</small>
                 <small class="admin-field-hint">Use category names already in your store. Prices and stock must be whole numbers without currency symbols or thousands separators. Boolean values can be 1/0, true/false, yes/no, or on/off.</small>
                 <small class="admin-field-hint">Products with a matching name are updated. The whole file is rejected if any row is invalid. Blank optional cells leave existing product values unchanged.</small>
             </div>

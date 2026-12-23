@@ -19,6 +19,7 @@ class ProductImportController extends Controller
 
     private const OPTIONAL_HEADERS = [
         'description',
+        'specifications',
         'compare_at_price',
         'badge',
         'is_active',
@@ -50,6 +51,41 @@ class ProductImportController extends Controller
 
             fclose($stream);
         }, 'product-import-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function missingSpecifications(): StreamedResponse
+    {
+        return response()->streamDownload(function (): void {
+            $stream = fopen('php://output', 'wb');
+
+            if ($stream === false) {
+                throw new RuntimeException('Unable to create the missing specifications CSV.');
+            }
+
+            $headers = ['name', 'category', 'price', 'stock_quantity', 'specifications'];
+
+            if (fputcsv($stream, $headers, ',', '"', '') === false) {
+                fclose($stream);
+
+                throw new RuntimeException('Unable to write the missing specifications CSV.');
+            }
+
+            Product::query()
+                ->with('category:id,name')
+                ->lazyById(200)
+                ->filter(fn (Product $product): bool => ! $product->contentChecks()['specifications']['passed'])
+                ->each(function (Product $product) use ($stream): void {
+                    fputcsv($stream, [
+                        $product->name,
+                        $product->category->name,
+                        $product->price,
+                        $product->stock_quantity,
+                        $product->specifications ?? '',
+                    ], ',', '"', '');
+                });
+
+            fclose($stream);
+        }, 'products-missing-specifications.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function store(Request $request): RedirectResponse
@@ -184,6 +220,7 @@ class ProductImportController extends Controller
                 'price' => ['required', 'integer', 'min:0', 'max:4294967295'],
                 'compare_at_price' => ['nullable', 'integer', 'gte:price', 'max:4294967295'],
                 'description' => ['nullable', 'string', 'max:2000'],
+                'specifications' => ['nullable', 'string', 'max:10000'],
                 'badge' => ['nullable', 'string', 'max:50'],
                 'stock_quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
                 'is_active' => ['nullable', 'boolean'],

@@ -9,7 +9,10 @@
             <h1>Incomplete products</h1>
             <p>Products appear here when they miss a content requirement. Fix the flagged fields to clear them from this list.</p>
         </div>
-        <a class="admin-button admin-button--light" href="{{ route('admin.products.index') }}">All products</a>
+        <div class="admin-page-heading__actions">
+            <a class="admin-button admin-button--template" href="{{ route('admin.products.missing-specifications.export') }}">Download missing specifications <span>↓</span></a>
+            <a class="admin-button admin-button--light" href="{{ route('admin.products.index') }}">All products</a>
+        </div>
     </div>
 
     <section class="admin-panel">

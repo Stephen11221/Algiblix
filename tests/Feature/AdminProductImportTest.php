@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\StorefrontSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +29,9 @@ class AdminProductImportTest extends TestCase
         $this->get(route('admin.products.import.template'))
             ->assertRedirect(route('admin.login'));
 
+        $this->get(route('admin.products.missing-specifications.export'))
+            ->assertRedirect(route('admin.login'));
+
         $this->post(route('admin.products.import.store'))
             ->assertRedirect(route('admin.login'));
     }
@@ -38,7 +43,7 @@ class AdminProductImportTest extends TestCase
 
         $response->assertDownload('product-import-template.csv');
         $this->assertSame(
-            "name,category,price,stock_quantity,description,compare_at_price,badge,is_active,is_featured,is_new\n",
+            "name,category,price,stock_quantity,description,specifications,compare_at_price,badge,is_active,is_featured,is_new\n",
             $response->streamedContent(),
         );
     }
@@ -62,9 +67,9 @@ class AdminProductImportTest extends TestCase
         $this->post(route('admin.products.import.store'), [
             'file' => UploadedFile::fake()->createWithContent(
                 'products.csv',
-                "name,category,price,stock_quantity,description,compare_at_price,badge,is_active,is_featured,is_new\n".
-                "New Keyboard,Peripherals,4500,12,Compact keyboard,,New,1,0,1\n".
-                "HP EliteBook 840 G11,Laptops,160000,15,Updated description,,Top pick,1,0,1\n",
+                "name,category,price,stock_quantity,description,specifications,compare_at_price,badge,is_active,is_featured,is_new\n".
+                'New Keyboard,Peripherals,4500,12,Compact keyboard,'.str_repeat('USB-C connection ', 10).",,New,1,0,1\n".
+                'HP EliteBook 840 G11,Laptops,160000,15,Updated description,'.str_repeat('Intel processor ', 10).",,Top pick,1,0,1\n",
             ),
         ])
             ->assertRedirect(route('admin.products.index'))
@@ -82,10 +87,47 @@ class AdminProductImportTest extends TestCase
             'price' => 160000,
             'stock_quantity' => 15,
             'description' => 'Updated description',
+            'specifications' => trim(str_repeat('Intel processor ', 10)),
             'compare_at_price' => 168000,
             'is_featured' => false,
             'is_new' => true,
         ]);
+    }
+
+    public function test_admin_can_download_products_missing_specifications(): void
+    {
+        $category = Category::query()->create([
+            'name' => 'Accessories',
+            'slug' => 'accessories',
+            'is_active' => true,
+        ]);
+        Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Keyboard Missing Specs',
+            'price' => 4500,
+            'stock_quantity' => 10,
+            'description' => str_repeat('Reliable ', 280),
+            'specifications' => null,
+            'is_active' => true,
+        ]);
+        Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Keyboard With Specs',
+            'price' => 4600,
+            'stock_quantity' => 10,
+            'description' => str_repeat('Reliable ', 280),
+            'specifications' => str_repeat('Mechanical ', 150),
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.missing-specifications.export'));
+
+        $response->assertDownload('products-missing-specifications.csv');
+        $content = $response->streamedContent();
+        $this->assertStringContainsString('name,category,price,stock_quantity,specifications', $content);
+        $this->assertStringContainsString('Keyboard Missing Specs', $content);
+        $this->assertStringNotContainsString('Keyboard With Specs', $content);
     }
 
     public function test_invalid_csv_rows_reject_the_entire_import(): void

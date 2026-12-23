@@ -29,6 +29,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
         Route::resource('slides', HomepageSlideController::class)->except('show');
         Route::get('/products/incomplete', IncompleteProductController::class)->name('products.incomplete');
+        Route::get('/products/missing-specifications/export', [ProductImportController::class, 'missingSpecifications'])->name('products.missing-specifications.export');
         Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
         Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import');
         Route::post('/products/import', [ProductImportController::class, 'store'])->name('products.import.store');
