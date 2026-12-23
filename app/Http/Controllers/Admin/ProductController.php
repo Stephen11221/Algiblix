@@ -124,6 +124,13 @@ class ProductController extends Controller
                 $previousGallery = $product->gallery_image_paths ?? [];
                 $gallery = array_values(array_diff($previousGallery, $data['remove_gallery_images'] ?? []));
                 $uploads = $data['gallery_images'] ?? [];
+                $fourImageUploads = $data['product_images'] ?? [];
+
+                if ($fourImageUploads !== []) {
+                    $mainUpload = array_shift($fourImageUploads);
+                    $data['image'] = $mainUpload;
+                    $uploads = [...$fourImageUploads, ...$uploads];
+                }
 
                 if (\count($gallery) + \count($uploads) > Product::MAX_IMAGES - 1) {
                     throw ValidationException::withMessages([
@@ -135,7 +142,7 @@ class ProductController extends Controller
                 $image = $data['image'] ?? null;
                 $imageUrl = $data['image_url'] ?? null;
                 $removeImage = (bool) ($data['remove_image'] ?? false);
-                unset($data['image'], $data['image_url'], $data['remove_image'], $data['gallery_images'], $data['remove_gallery_images']);
+                unset($data['image'], $data['image_url'], $data['remove_image'], $data['gallery_images'], $data['product_images'], $data['remove_gallery_images']);
 
                 if ($image || $removeImage || $imageUrl !== null) {
                     if ($product->image_path) {
@@ -194,6 +201,8 @@ class ProductController extends Controller
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'remove_image' => ['sometimes', 'boolean'],
+            'product_images' => ['sometimes', 'array', 'max:4'],
+            'product_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
             'gallery_images' => ['sometimes', 'array', "max:{$maximumGalleryImages}"],
             'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1536', 'dimensions:max_width=4000,max_height=4000'],
             'remove_gallery_images' => ['sometimes', 'array'],

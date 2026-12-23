@@ -7,6 +7,7 @@
     <div class="admin-page-heading admin-page-heading--products">
         <div><span class="admin-eyebrow">YOUR CATALOGUE</span><h1>Products<span>.</span></h1><p>All the good things in your store, in one place.</p></div>
         <div class="admin-page-heading__actions">
+            <a class="admin-button admin-button--template" href="{{ route('admin.catalog-import') }}">Import catalogue <span>⇧</span></a>
             <a class="admin-button admin-button--template" href="{{ route('admin.products.import.template') }}">Download Excel template <span>↓</span></a>
             <a class="admin-button admin-button--light" href="{{ route('admin.products.import') }}">Import CSV <span>↑</span></a>
             <a class="admin-button admin-button--dark" href="{{ route('admin.products.create') }}">Add a product <span>+</span></a>

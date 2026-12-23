@@ -26,6 +26,9 @@ class AdminProductImportTest extends TestCase
         $this->get(route('admin.products.import'))
             ->assertRedirect(route('admin.login'));
 
+        $this->get(route('admin.catalog-import'))
+            ->assertRedirect(route('admin.login'));
+
         $this->get(route('admin.products.import.template'))
             ->assertRedirect(route('admin.login'));
 
@@ -34,6 +37,39 @@ class AdminProductImportTest extends TestCase
 
         $this->post(route('admin.products.import.store'))
             ->assertRedirect(route('admin.login'));
+    }
+
+    public function test_admin_can_import_a_catalogue_csv_and_download_the_image_template(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)
+            ->get(route('admin.catalog-import'))
+            ->assertOk()
+            ->assertSee('Import catalogue');
+
+        $template = $this->actingAs($admin)
+            ->get(route('admin.catalog-import.image-template'));
+        $template->assertDownload('product-image-template.csv');
+        $this->assertStringContainsString('product_name', $template->streamedContent());
+
+        $this->actingAs($admin)
+            ->post(route('admin.catalog-import.store'), [
+                'catalog' => UploadedFile::fake()->createWithContent(
+                    'UGREEN_catalogue.csv',
+                    "Product,Price (KES),Category,Stock,Specifications,Description\n".
+                    "UGREEN USB-C Hub,2400,UGREEN,12,USB-C hub specifications,USB-C hub description\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.catalog-import'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('categories', ['name' => 'UGREEN']);
+        $this->assertDatabaseHas('products', [
+            'name' => 'UGREEN USB-C Hub',
+            'price' => 2400,
+            'stock_quantity' => 12,
+        ]);
     }
 
     public function test_admin_can_download_an_excel_compatible_product_import_template(): void

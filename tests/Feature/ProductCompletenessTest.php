@@ -99,6 +99,29 @@ class ProductCompletenessTest extends TestCase
         $disk->assertMissing($oldPaths[2]);
     }
 
+    public function test_admin_can_upload_four_product_images_from_one_selection(): void
+    {
+        Storage::fake('public');
+        $product = Product::query()->create($this->productData());
+        $edit = route('admin.products.update', $product);
+        $productData = $product->only('name', 'price', 'category_id', 'stock_quantity', 'is_active');
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->put($edit, $productData + [
+                'product_images' => [
+                    UploadedFile::fake()->image('main.jpg'),
+                    UploadedFile::fake()->image('angle-two.jpg'),
+                    UploadedFile::fake()->image('angle-three.jpg'),
+                    UploadedFile::fake()->image('angle-four.jpg'),
+                ],
+            ])
+            ->assertRedirect(route('admin.products.index'));
+
+        $product->refresh();
+        $this->assertNotNull($product->image_path);
+        $this->assertCount(3, $product->gallery_image_paths);
+    }
+
     public function test_admin_can_delete_a_product_from_the_incomplete_report(): void
     {
         $product = Product::query()->create($this->productData());

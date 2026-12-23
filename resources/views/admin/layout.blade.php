@@ -19,6 +19,7 @@
                 <a href="{{ route('admin.dashboard') }}" @class(['is-active' => request()->routeIs('admin.dashboard')])><span class="admin-nav__icon">◫</span>Overview</a>
                 <a href="{{ route('admin.slides.index') }}" @class(['is-active' => request()->routeIs('admin.slides.*')])><span class="admin-nav__icon">▧</span>Homepage slides</a>
                 <a href="{{ route('admin.products.index') }}" @class(['is-active' => request()->routeIs('admin.products.*') && ! request()->routeIs('admin.products.incomplete')])><span class="admin-nav__icon">▦</span>Products</a>
+                <a href="{{ route('admin.catalog-import') }}" @class(['is-active' => request()->routeIs('admin.catalog-import')])><span class="admin-nav__icon">⇧</span>Import catalogue</a>
                 <a href="{{ route('admin.products.incomplete') }}" @class(['is-active' => request()->routeIs('admin.products.incomplete')])><span class="admin-nav__icon" aria-hidden="true">◩</span>Incomplete products</a>
                 <a href="{{ route('admin.categories.index') }}" @class(['is-active' => request()->routeIs('admin.categories.*')])><span class="admin-nav__icon">▤</span>Categories</a>
             </nav>

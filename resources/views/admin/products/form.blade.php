@@ -24,6 +24,17 @@
         </div>
         <label class="admin-field admin-field--wide">Or use an image URL<input name="image_url" type="url" value="{{ old('image_url', $product->image_url) }}" placeholder="https://example.com/product.jpg">@error('image_url')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <div class="admin-field admin-field--wide">
+            <label for="product-images">Upload a complete set of images</label>
+            <input id="product-images" name="product_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+            <small class="admin-field-hint">Select 1–4 images at once. The first image becomes the main image; the remaining images become additional images.</small>
+            @error('product_images')<small class="admin-field-error">{{ $message }}</small>@enderror
+            @foreach ($errors->get('product_images.*') as $fileErrors)
+                @foreach ($fileErrors as $message)
+                    <small class="admin-field-error">{{ $message }}</small>
+                @endforeach
+            @endforeach
+        </div>
+        <div class="admin-field admin-field--wide">
             <label for="gallery-images">Additional product images (2–4)</label>
             @if ($product->gallery_image_paths)
                 <div class="admin-product-gallery">

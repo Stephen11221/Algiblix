@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\CatalogImportController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CategoryImportController;
 use App\Http\Controllers\Admin\DashboardController;
@@ -33,6 +34,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
         Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import');
         Route::post('/products/import', [ProductImportController::class, 'store'])->name('products.import.store');
+        Route::get('/catalog-import', [CatalogImportController::class, 'create'])->name('catalog-import');
+        Route::post('/catalog-import', [CatalogImportController::class, 'store'])->name('catalog-import.store');
+        Route::get('/catalog-import/image-template', [CatalogImportController::class, 'template'])->name('catalog-import.image-template');
         Route::delete('/products', [ProductController::class, 'destroyAll'])->name('products.destroy-all');
         Route::get('/categories/import/template', [CategoryImportController::class, 'template'])->name('categories.import.template');
         Route::get('/categories/import', [CategoryImportController::class, 'create'])->name('categories.import');
