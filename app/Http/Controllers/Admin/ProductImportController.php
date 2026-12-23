@@ -64,25 +64,30 @@ class ProductImportController extends Controller
 
             $headers = ['name', 'category', 'price', 'stock_quantity', 'specifications'];
 
+            fwrite($stream, "\xEF\xBB\xBF");
+
             if (fputcsv($stream, $headers, ',', '"', '') === false) {
                 fclose($stream);
 
                 throw new RuntimeException('Unable to write the missing specifications CSV.');
             }
 
-            Product::query()
+            $products = Product::query()
                 ->with('category:id,name')
-                ->lazyById(200)
-                ->filter(fn (Product $product): bool => ! $product->contentChecks()['specifications']['passed'])
-                ->each(function (Product $product) use ($stream): void {
+                ->orderBy('id')
+                ->get();
+
+            foreach ($products as $product) {
+                if (! $product->contentChecks()['specifications']['passed']) {
                     fputcsv($stream, [
                         $product->name,
-                        $product->category->name,
+                        $product->category?->name ?? '',
                         $product->price,
                         $product->stock_quantity,
                         $product->specifications ?? '',
                     ], ',', '"', '');
-                });
+                }
+            }
 
             fclose($stream);
         }, 'products-missing-specifications.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
