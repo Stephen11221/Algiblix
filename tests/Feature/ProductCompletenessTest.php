@@ -142,7 +142,7 @@ class ProductCompletenessTest extends TestCase
             ->put($edit, $productData + [
                 'product_images' => [
                     UploadedFile::fake()->image('main.jpg'),
-                    UploadedFile::fake()->image('angle-two.jpg'),
+                    UploadedFile::fake()->image('angle-two.jpg', 4001, 3000),
                     UploadedFile::fake()->image('angle-three.jpg'),
                     UploadedFile::fake()->image('angle-four.jpg'),
                 ],

@@ -18,6 +18,8 @@ use Throwable;
 
 class ProductController extends Controller
 {
+    private const MAX_IMAGE_DIMENSION = 6000;
+
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('search', ''));
@@ -190,6 +192,7 @@ class ProductController extends Controller
     private function validatedData(Request $request, ?Product $product = null): array
     {
         $maximumGalleryImages = Product::MAX_IMAGES - 1;
+        $imageDimensions = 'dimensions:max_width='.self::MAX_IMAGE_DIMENSION.',max_height='.self::MAX_IMAGE_DIMENSION;
 
         return $request->validate([
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
@@ -198,13 +201,13 @@ class ProductController extends Controller
             'specifications' => ['nullable', 'string', 'max:10000'],
             'price' => ['required', 'integer', 'min:0', 'max:4294967295'],
             'compare_at_price' => ['nullable', 'integer', 'gte:price', 'max:4294967295'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', $imageDimensions],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'remove_image' => ['sometimes', 'boolean'],
             'product_images' => ['sometimes', 'array', 'max:4'],
-            'product_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
+            'product_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', $imageDimensions],
             'gallery_images' => ['sometimes', 'array', "max:{$maximumGalleryImages}"],
-            'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1536', 'dimensions:max_width=4000,max_height=4000'],
+            'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1536', $imageDimensions],
             'remove_gallery_images' => ['sometimes', 'array'],
             'remove_gallery_images.*' => ['required', 'string', 'max:255'],
             'badge' => ['nullable', 'string', 'max:50'],

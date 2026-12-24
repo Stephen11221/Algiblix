@@ -19,14 +19,14 @@
                 <label class="admin-check admin-image-remove"><input name="remove_image" type="checkbox" value="1" @checked(old('remove_image'))><span>Remove current image</span></label>
             @endif
             <input id="product-image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
-            <small class="admin-field-hint">JPG, PNG, or WebP. Maximum 2 MB; images will be stored in public storage.</small>
+            <small class="admin-field-hint">JPG, PNG, or WebP. Maximum 2 MB and 6,000 × 6,000 pixels; images will be stored in public storage.</small>
             @error('image')<small class="admin-field-error">{{ $message }}</small>@enderror
         </div>
         <label class="admin-field admin-field--wide">Or use an image URL<input name="image_url" type="url" value="{{ old('image_url', $product->image_url) }}" placeholder="https://example.com/product.jpg">@error('image_url')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <div class="admin-field admin-field--wide">
             <label for="product-images">Upload a complete set of images</label>
             <input id="product-images" name="product_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple>
-            <small class="admin-field-hint">Select 1–4 images at once. The first image becomes the main image; the remaining images become additional images.</small>
+            <small class="admin-field-hint">Select 1–4 images at once, maximum 2 MB and 6,000 × 6,000 pixels each. The first image becomes the main image; the remaining images become additional images.</small>
             @error('product_images')<small class="admin-field-error">{{ $message }}</small>@enderror
             @foreach ($errors->get('product_images.*') as $fileErrors)
                 @foreach ($fileErrors as $message)
@@ -47,7 +47,7 @@
                 </div>
             @endif
             <input id="gallery-images" name="gallery_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple>
-            <small class="admin-field-hint">Upload up to 3 additional images, 1.5 MB each. The main image counts toward the 3–4 required images.</small>
+            <small class="admin-field-hint">Upload up to 3 additional images, 1.5 MB each and 6,000 × 6,000 pixels maximum. The main image counts toward the 3–4 required images.</small>
             @error('gallery_images')<small class="admin-field-error">{{ $message }}</small>@enderror
             @foreach ($errors->get('gallery_images.*') as $fileErrors)
                 @foreach ($fileErrors as $message)
