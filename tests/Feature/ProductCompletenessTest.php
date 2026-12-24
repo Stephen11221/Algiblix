@@ -81,7 +81,7 @@ class ProductCompletenessTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]))
             ->get(route('admin.products.incomplete'))
             ->assertOk()
-            ->assertSee('13 incomplete products remaining');
+            ->assertSeeText('13 incomplete products remaining');
     }
 
     public function test_editing_product_content_updates_the_report_and_cleans_up_gallery_files(): void

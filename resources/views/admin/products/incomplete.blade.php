@@ -8,6 +8,10 @@
         <div>
             <h1>Incomplete products</h1>
             <p>Products appear here when they miss a content requirement. Fix the flagged fields to clear them from this list.</p>
+            <p class="admin-incomplete-count">
+                <strong>{{ number_format($incompleteCount) }}</strong>
+                <span>incomplete {{ Str::plural('product', $incompleteCount) }} remaining</span>
+            </p>
         </div>
         <div class="admin-page-heading__actions">
             <a class="admin-button admin-button--template" href="{{ route('admin.products.missing-specifications.export') }}">Download missing specifications <span>↓</span></a>
@@ -26,8 +30,6 @@
                 <a class="admin-link" href="{{ route('admin.products.incomplete') }}">Clear</a>
             @endif
         </form>
-
-        <p class="admin-result-count">{{ $incompleteCount }} incomplete {{ Str::plural('product', $incompleteCount) }} remaining</p>
 
         @if ($products->isEmpty())
             <div class="admin-empty">

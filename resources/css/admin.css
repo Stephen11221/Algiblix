@@ -64,6 +64,9 @@ button { color: inherit; }
 .admin-page-heading h1 { margin: 9px 0 7px; font-family: var(--admin-display); font-size: clamp(26px, 3.4vw, 37px); font-weight: 700; line-height: 1.15; letter-spacing: -.065em; }
 .admin-page-heading h1 > span, .admin-quick-panel h2 > span { color: #c6ae00; }
 .admin-page-heading p { margin: 0; color: var(--admin-muted); font-size: 11px; }
+.admin-page-heading .admin-incomplete-count { display: flex; width: fit-content; align-items: center; gap: 12px; margin: 16px 0 0; padding: 10px 14px; border-left: 3px solid var(--admin-yellow); background: #fff; color: var(--admin-ink); }
+.admin-incomplete-count strong { font-family: var(--admin-display); font-size: 26px; letter-spacing: -.06em; }
+.admin-incomplete-count span { color: var(--admin-muted); font-size: 10px; font-weight: 600; }
 .admin-button { display: inline-flex; min-height: 41px; align-items: center; justify-content: center; gap: 18px; padding: 0 15px; border: 0; border-radius: 3px; font-size: 10px; font-weight: 700; cursor: pointer; transition: transform .2s, background .2s; }
 .admin-button:hover { transform: translateY(-1px); }
 .admin-button span { font-size: 15px; }
