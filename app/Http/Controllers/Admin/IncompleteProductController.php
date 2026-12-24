@@ -19,23 +19,32 @@ class IncompleteProductController extends Controller
         $search = is_string($search) ? mb_substr(trim($search), 0, 120) : '';
         $perPage = 12;
         $page = Paginator::resolveCurrentPage();
+        $offset = ($page - 1) * $perPage;
+        $incompleteCount = 0;
+        $rows = [];
 
-        $rows = Product::query()
+        foreach (Product::query()
             ->with('category:id,name')
             ->when($search !== '', fn ($query) => $query->whereLike('name', "%{$search}%"))
-            ->lazyByIdDesc(200)
-            ->map(fn (Product $product) => ['product' => $product, 'checks' => $product->contentChecks()])
-            ->filter(fn (array $row) => in_array(false, array_column($row['checks'], 'passed'), true))
-            ->skip(($page - 1) * $perPage)
-            ->take($perPage + 1)
-            ->values()
-            ->all();
+            ->lazyByIdDesc(200) as $product) {
+            $checks = $product->contentChecks();
+
+            if (! in_array(false, array_column($checks, 'passed'), true)) {
+                continue;
+            }
+
+            $incompleteCount++;
+
+            if ($incompleteCount > $offset && count($rows) < $perPage + 1) {
+                $rows[] = ['product' => $product, 'checks' => $checks];
+            }
+        }
 
         $products = new Paginator($rows, $perPage, $page, [
             'path' => route('admin.products.incomplete'),
             'query' => $search === '' ? [] : ['search' => $search],
         ]);
 
-        return view('admin.products.incomplete', compact('products', 'search'));
+        return view('admin.products.incomplete', compact('products', 'search', 'incompleteCount'));
     }
 }

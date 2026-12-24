@@ -52,6 +52,38 @@ class ProductCompletenessTest extends TestCase
         }
     }
 
+    public function test_incomplete_report_shows_the_total_remaining_products_across_pages(): void
+    {
+        $category = Category::query()->create(['name' => 'Audit category', 'slug' => 'audit-category']);
+
+        foreach (range(1, 13) as $number) {
+            Product::query()->create([
+                'category_id' => $category->id,
+                'name' => "Incomplete product {$number}",
+                'price' => 100,
+                'stock_quantity' => 1,
+                'is_active' => true,
+            ]);
+        }
+
+        Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Complete product',
+            'price' => 100,
+            'stock_quantity' => 1,
+            'specifications' => str_repeat('USB-C ', 150),
+            'description' => str_repeat('Reliable ', 280),
+            'image_url' => 'https://example.com/main.jpg',
+            'gallery_image_paths' => ['products/second.jpg', 'products/third.jpg'],
+            'is_active' => true,
+        ]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.products.incomplete'))
+            ->assertOk()
+            ->assertSee('13 incomplete products remaining');
+    }
+
     public function test_editing_product_content_updates_the_report_and_cleans_up_gallery_files(): void
     {
         $disk = Storage::fake('public');

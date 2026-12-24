@@ -27,6 +27,8 @@
             @endif
         </form>
 
+        <p class="admin-result-count">{{ $incompleteCount }} incomplete {{ Str::plural('product', $incompleteCount) }} remaining</p>
+
         @if ($products->isEmpty())
             <div class="admin-empty">
                 <strong>{{ $search !== '' || $products->currentPage() > 1 ? 'No incomplete products found on this page.' : 'All products meet the content requirements.' }}</strong>
