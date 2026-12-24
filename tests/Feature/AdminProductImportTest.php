@@ -130,6 +130,59 @@ class AdminProductImportTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_import_only_specifications_for_an_existing_product(): void
+    {
+        $category = Category::query()->where('name', 'Laptops')->firstOrFail();
+        Product::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Specs Only Laptop',
+            'price' => 100000,
+            'stock_quantity' => 4,
+            'description' => 'The existing product description is correct.',
+            'specifications' => null,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.import'))
+            ->post(route('admin.products.import.store'), [
+                'file' => UploadedFile::fake()->createWithContent(
+                    'product-specifications.csv',
+                    "name,specifications\n".
+                    "Specs Only Laptop,Intel processor and 16 GB memory\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHas('success', 'Product import complete: 0 created, 1 updated.');
+
+        $this->assertDatabaseHas('products', [
+            'name' => 'Specs Only Laptop',
+            'price' => 100000,
+            'stock_quantity' => 4,
+            'description' => 'The existing product description is correct.',
+            'specifications' => 'Intel processor and 16 GB memory',
+        ]);
+    }
+
+    public function test_new_products_require_category_price_and_stock_quantity(): void
+    {
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.import'))
+            ->post(route('admin.products.import.store'), [
+                'file' => UploadedFile::fake()->createWithContent(
+                    'product-specifications.csv',
+                    "name,specifications\n".
+                    "New Specs Laptop,Intel processor and 16 GB memory\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.products.import'))
+            ->assertSessionHasErrors([
+                'file' => 'Row 2: new products require category, price, and stock_quantity.',
+            ]);
+
+        $this->assertDatabaseMissing('products', ['name' => 'New Specs Laptop']);
+    }
+
     public function test_admin_can_download_products_missing_specifications(): void
     {
         $category = Category::query()->create([

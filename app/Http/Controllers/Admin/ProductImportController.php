@@ -15,9 +15,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProductImportController extends Controller
 {
-    private const REQUIRED_HEADERS = ['name', 'category', 'price', 'stock_quantity'];
+    private const REQUIRED_HEADERS = ['name'];
 
     private const OPTIONAL_HEADERS = [
+        'category',
+        'price',
+        'stock_quantity',
         'description',
         'specifications',
         'compare_at_price',
@@ -133,6 +136,10 @@ class ProductImportController extends Controller
                 $headerErrors[] = "Unknown column(s): {$unknownHeaders}.";
             }
 
+            if (array_intersect($headers, self::OPTIONAL_HEADERS) === []) {
+                $headerErrors[] = 'Include at least one product field besides name.';
+            }
+
             if (count($headers) !== count(array_unique($headers))) {
                 $headerErrors[] = 'Column names must be unique.';
             }
@@ -174,6 +181,14 @@ class ProductImportController extends Controller
         $categories = Category::query()
             ->get(['id', 'name'])
             ->keyBy(fn (Category $category): string => mb_strtolower($category->name));
+        $nameKeys = array_values(array_unique(array_map(
+            fn (array $row): string => mb_strtolower($row['values']['name']),
+            array_filter($rows, fn (array $row): bool => isset($row['values'])),
+        )));
+        $existingProducts = Product::query()
+            ->whereIn(DB::raw('LOWER(name)'), $nameKeys)
+            ->get()
+            ->keyBy(fn (Product $product): string => mb_strtolower($product->name));
         $seenNames = [];
         $rowErrors = [];
         $productsToImport = [];
@@ -196,41 +211,56 @@ class ProductImportController extends Controller
             }
 
             $seenNames[$nameKey] = true;
-            $category = $categories->get(mb_strtolower($values['category']));
+            $existingProduct = $existingProducts->get($nameKey);
+            $missingCreationFields = array_filter(
+                ['category', 'price', 'stock_quantity'],
+                fn (string $field): bool => ! in_array($field, $headers, true) || $values[$field] === '',
+            );
 
-            if ($category === null) {
-                $rowErrors[] = "Row {$row['line']}: category '{$values['category']}' does not match an existing category.";
+            if ($existingProduct === null && $missingCreationFields !== []) {
+                $rowErrors[] = "Row {$row['line']}: new products require category, price, and stock_quantity.";
 
                 continue;
             }
 
-            $input = [
-                'name' => $name,
-                'price' => $values['price'],
-                'stock_quantity' => $values['stock_quantity'],
-            ];
+            $input = ['name' => $name];
 
             foreach (self::OPTIONAL_HEADERS as $header) {
                 if (! in_array($header, $headers, true) || $values[$header] === '') {
                     continue;
                 }
 
-                $input[$header] = in_array($header, ['is_active', 'is_featured', 'is_new'], true)
-                    ? $this->parseBoolean($values[$header])
-                    : $values[$header];
+                $input[$header === 'category' ? 'category_id' : $header] = match (true) {
+                    $header === 'category' => $categories->get(mb_strtolower($values[$header]))?->id
+                        ?? null,
+                    in_array($header, ['is_active', 'is_featured', 'is_new'], true) => $this->parseBoolean($values[$header]),
+                    default => $values[$header],
+                };
+
+                if ($header === 'category' && $input['category_id'] === null) {
+                    $rowErrors[] = "Row {$row['line']}: category '{$values['category']}' does not match an existing category.";
+
+                    continue 2;
+                }
             }
+
+            $comparisonPrice = $input['price'] ?? $existingProduct?->price;
+            $compareAtPriceRule = $comparisonPrice === null
+                ? 'gte:price'
+                : 'gte:'.$comparisonPrice;
 
             $validator = Validator::make($input, [
                 'name' => ['required', 'string', 'max:255'],
-                'price' => ['required', 'integer', 'min:0', 'max:4294967295'],
-                'compare_at_price' => ['nullable', 'integer', 'gte:price', 'max:4294967295'],
-                'description' => ['nullable', 'string', 'max:2000'],
-                'specifications' => ['nullable', 'string', 'max:10000'],
-                'badge' => ['nullable', 'string', 'max:50'],
-                'stock_quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
-                'is_active' => ['nullable', 'boolean'],
-                'is_featured' => ['nullable', 'boolean'],
-                'is_new' => ['nullable', 'boolean'],
+                'category_id' => ['sometimes', 'integer'],
+                'price' => ['sometimes', 'integer', 'min:0', 'max:4294967295'],
+                'compare_at_price' => ['sometimes', 'integer', $compareAtPriceRule, 'max:4294967295'],
+                'description' => ['sometimes', 'string', 'max:2000'],
+                'specifications' => ['sometimes', 'string', 'max:10000'],
+                'badge' => ['sometimes', 'string', 'max:50'],
+                'stock_quantity' => ['sometimes', 'integer', 'min:0', 'max:4294967295'],
+                'is_active' => ['sometimes', 'boolean'],
+                'is_featured' => ['sometimes', 'boolean'],
+                'is_new' => ['sometimes', 'boolean'],
             ]);
 
             if ($validator->fails()) {
@@ -243,7 +273,7 @@ class ProductImportController extends Controller
 
             $productsToImport[] = [
                 'name_key' => $nameKey,
-                'attributes' => [...$validator->validated(), 'category_id' => $category->id],
+                'attributes' => $validator->validated(),
             ];
         }
 
@@ -251,11 +281,6 @@ class ProductImportController extends Controller
             return back()->withErrors(['file' => $rowErrors]);
         }
 
-        $nameKeys = array_column($productsToImport, 'name_key');
-        $existingProducts = Product::query()
-            ->whereIn(DB::raw('LOWER(name)'), $nameKeys)
-            ->get()
-            ->keyBy(fn (Product $product): string => mb_strtolower($product->name));
         $created = 0;
         $updated = 0;
 

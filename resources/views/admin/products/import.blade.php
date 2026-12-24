@@ -7,7 +7,7 @@
 
 @section('content')
     <div class="admin-page-heading">
-        <div><span class="admin-eyebrow">GROW YOUR CATALOGUE</span><h1>Import products<span>.</span></h1><p>Upload a CSV exported from Excel to add or update products.</p></div>
+        <div><span class="admin-eyebrow">GROW YOUR CATALOGUE</span><h1>Import products<span>.</span></h1><p>Upload a CSV exported from Excel to add products or update selected product details.</p></div>
         <a class="admin-button admin-button--template" href="{{ route('admin.products.import.template') }}">Download Excel template <span>↓</span></a>
     </div>
 
@@ -26,16 +26,17 @@
                 <small class="admin-field-hint">Maximum file size: 5 MB. Export your Excel sheet as a comma-separated CSV file.</small>
             </label>
             <div class="admin-field admin-field--wide">
-                <strong>Required columns</strong>
-                <small class="admin-field-hint">name, category, price, stock_quantity</small>
-                <strong>Optional columns</strong>
-                <small class="admin-field-hint">description, specifications, compare_at_price, badge, is_active, is_featured, is_new</small>
+                <strong>Product matching</strong>
+                <small class="admin-field-hint">The name column matches products already in your catalogue. For existing products, include only the fields you want to update; blank cells leave existing values unchanged.</small>
+                <strong>Columns</strong>
+                <small class="admin-field-hint">name is required. New products also require category, price, and stock_quantity.</small>
+                <small class="admin-field-hint">Update fields: category, price, stock_quantity, description, specifications, compare_at_price, badge, is_active, is_featured, is_new</small>
                 <small class="admin-field-hint">Use category names already in your store. Prices and stock must be whole numbers without currency symbols or thousands separators. Boolean values can be 1/0, true/false, yes/no, or on/off.</small>
-                <small class="admin-field-hint">Products with a matching name are updated. The whole file is rejected if any row is invalid. Blank optional cells leave existing product values unchanged.</small>
+                <small class="admin-field-hint">The whole file is rejected if any row is invalid.</small>
             </div>
             <div class="admin-field admin-field--wide">
-                <strong>Example</strong>
-                <code>name,category,price,stock_quantity,description,is_active,is_featured,is_new<br>Wireless Keyboard,Peripherals,4500,12,Compact wireless keyboard,1,0,1</code>
+                <strong>Example: update specifications only</strong>
+                <code>name,specifications<br>Wireless Keyboard,USB-C connection and rechargeable battery</code>
             </div>
         </div>
         <div class="admin-form-actions">
