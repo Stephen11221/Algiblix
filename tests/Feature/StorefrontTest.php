@@ -26,6 +26,7 @@ class StorefrontTest extends TestCase
 
         $this->get('/')
             ->assertOk()
+            ->assertSee('<meta http-equiv="refresh" content="60">', false)
             ->assertSeeInOrder(['Make room for more brilliant.', 'A little more brilliant.'])
             ->assertSee('Next slide')
             ->assertSee('Shop by category')

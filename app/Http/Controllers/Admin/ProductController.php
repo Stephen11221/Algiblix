@@ -20,6 +20,8 @@ class ProductController extends Controller
 {
     private const MAX_IMAGE_DIMENSION = 6000;
 
+    private const MAX_IMAGE_SIZE_KILOBYTES = 20480;
+
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('search', ''));
@@ -201,13 +203,13 @@ class ProductController extends Controller
             'specifications' => ['nullable', 'string', 'max:10000'],
             'price' => ['required', 'integer', 'min:0', 'max:4294967295'],
             'compare_at_price' => ['nullable', 'integer', 'gte:price', 'max:4294967295'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', $imageDimensions],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'remove_image' => ['sometimes', 'boolean'],
             'product_images' => ['sometimes', 'array', 'max:4'],
-            'product_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', $imageDimensions],
+            'product_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
             'gallery_images' => ['sometimes', 'array', "max:{$maximumGalleryImages}"],
-            'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:1536', $imageDimensions],
+            'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
             'remove_gallery_images' => ['sometimes', 'array'],
             'remove_gallery_images.*' => ['required', 'string', 'max:255'],
             'badge' => ['nullable', 'string', 'max:50'],

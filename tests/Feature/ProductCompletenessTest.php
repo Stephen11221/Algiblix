@@ -142,7 +142,7 @@ class ProductCompletenessTest extends TestCase
             ->put($edit, $productData + [
                 'product_images' => [
                     UploadedFile::fake()->image('main.jpg'),
-                    UploadedFile::fake()->image('angle-two.jpg', 4001, 3000),
+                    UploadedFile::fake()->image('angle-two.jpg', 4001, 3000)->size(20 * 1024),
                     UploadedFile::fake()->image('angle-three.jpg'),
                     UploadedFile::fake()->image('angle-four.jpg'),
                 ],
@@ -152,6 +152,22 @@ class ProductCompletenessTest extends TestCase
         $product->refresh();
         $this->assertNotNull($product->image_path);
         $this->assertCount(3, $product->gallery_image_paths);
+    }
+
+    public function test_product_image_upload_rejects_files_over_twenty_megabytes(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $productData = $product->only('name', 'price', 'category_id', 'stock_quantity', 'is_active');
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->from(route('admin.products.edit', $product))
+            ->put(route('admin.products.update', $product), $productData + [
+                'product_images' => [
+                    UploadedFile::fake()->image('too-large.jpg')->size((20 * 1024) + 1),
+                ],
+            ])
+            ->assertRedirect(route('admin.products.edit', $product))
+            ->assertSessionHasErrors('product_images.0');
     }
 
     public function test_admin_can_delete_a_product_from_the_incomplete_report(): void
