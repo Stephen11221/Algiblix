@@ -346,40 +346,46 @@ class AdminTest extends TestCase
             ->assertDontSee('Find images on Pinterest');
     }
 
-    public function test_product_edit_page_links_to_each_chatgpt_image_view_above_the_name_field(): void
+    public function test_product_edit_page_links_to_a_single_chatgpt_prompt_for_four_images(): void
     {
         $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
         $product->update(['name' => 'HP & <Pro> + Test']);
 
+        $prompt = <<<'PROMPT'
+        Generate exactly four separate, high-resolution product image files for: HP & <Pro> + Test.
+
+        First, research the exact product model and use available reference images to ensure visual accuracy.
+
+        Generate each image individually, one at a time. Each image must show only one complete product in one view. Return four separate, individually downloadable images:
+        1. Front view.
+        2. Side view.
+        3. Rear view.
+        4. 45-degree angled view.
+
+        Never combine multiple views or products in one image. Do not make a collage, grid, contact sheet or composite.
+        If you cannot generate four separate images, say so instead of combining them into one image.
+        Use a pure white background, professional e-commerce studio lighting and a square 1:1 aspect ratio.
+        Preserve the verified product design, colour, branding and proportions across all images. Do not invent unverified features.
+        Do not include watermarks, promotional text or additional accessories.
+        Start image generation immediately without asking questions.
+        Identify the images as AI-generated and disclose any uncertainty about the product's appearance.
+        PROMPT;
+
         $response = $this->actingAs($this->makeAdmin())
             ->get(route('admin.products.edit', $product))
             ->assertOk()
+            ->assertSeeInOrder([
+                'https://chatgpt.com/?q='.rawurlencode($prompt),
+                'Search with ChatGPT',
+                'Product name',
+            ], false)
             ->assertDontSee('HP & <Pro> + Test', false);
 
-        foreach (['Front' => 'front view', 'Side' => 'side view', 'Rear' => 'rear view', '45-degree' => '45-degree angled view'] as $label => $view) {
-            $prompt = <<<PROMPT
-            Generate one high-resolution product image of HP & <Pro> + Test, showing the {$view}.
-
-            First, research the exact product model and use available reference images to ensure visual accuracy.
-
-            Show one complete product in one view only. Do not create a collage, grid, composite or multiple views.
-            Use a pure white background, professional e-commerce studio lighting and a square 1:1 aspect ratio.
-            Preserve the verified product design, colour, branding and proportions. Do not invent unverified features.
-            Do not include watermarks, promotional text or additional accessories.
-            Start image generation immediately without asking questions.
-            Identify the image as AI-generated and disclose any uncertainty about the product's appearance.
-            PROMPT;
-
-            $response->assertSeeInOrder([
-                'https://chatgpt.com/?q='.rawurlencode($prompt),
-                "ChatGPT: {$label}",
-                'Product name',
-            ], false);
-        }
+        $this->assertSame(1, substr_count($response->getContent(), 'https://chatgpt.com/?q='));
 
         $this->get(route('admin.products.create'))
             ->assertOk()
-            ->assertDontSee('ChatGPT:');
+            ->assertDontSee('Search with ChatGPT');
     }
 
     public function test_admin_can_delete_all_products_and_their_uploaded_images(): void
