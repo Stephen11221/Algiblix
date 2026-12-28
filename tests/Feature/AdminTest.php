@@ -134,6 +134,26 @@ class AdminTest extends TestCase
             ->assertDontSee('Find images on Pinterest');
     }
 
+    public function test_product_edit_page_links_to_chatgpt_image_search_above_the_name_field(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $product->update(['name' => 'HP & <Pro> + Test']);
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'https://chatgpt.com/?q=Find%204%20product%20images%20for%3A%20HP%20%26%20%3CPro%3E%20%2B%20Test',
+                'Search with ChatGPT',
+                'Product name',
+            ], false)
+            ->assertDontSee('HP & <Pro> + Test', false);
+
+        $this->get(route('admin.products.create'))
+            ->assertOk()
+            ->assertDontSee('Search with ChatGPT');
+    }
+
     public function test_admin_can_delete_all_products_and_their_uploaded_images(): void
     {
         $disk = Storage::fake('public');
