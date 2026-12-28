@@ -5,3 +5,5 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         }
     });
 });
+import './bulk-incomplete';
+

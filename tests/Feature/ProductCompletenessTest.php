@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -82,6 +83,182 @@ class ProductCompletenessTest extends TestCase
             ->get(route('admin.products.incomplete'))
             ->assertOk()
             ->assertSeeText('13 incomplete products remaining');
+    }
+
+    public function test_admin_can_filter_by_category_and_edit_every_incomplete_product_in_that_category(): void
+    {
+        $data = $this->productData();
+        $category = Category::query()->findOrFail($data['category_id']);
+        $otherCategory = Category::query()->create(['name' => 'Other category', 'slug' => 'other-category']);
+        foreach (range(1, 13) as $number) {
+            Product::query()->create([...$data, 'name' => "Selected product {$number}"]);
+        }
+        Product::query()->create([...$data, 'name' => 'Other category product', 'category_id' => $otherCategory->id]);
+        Product::query()->create([
+            ...$data,
+            'name' => 'Complete category product',
+            'specifications' => str_repeat('USB-C ', 150),
+            'description' => str_repeat('Reliable ', 280),
+            'image_url' => 'https://example.com/main.jpg',
+            'gallery_image_paths' => ['products/second.jpg', 'products/third.jpg'],
+        ]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.products.incomplete', ['category_id' => $category->id, 'search' => 'Selected']))
+            ->assertOk()
+            ->assertSeeText('13 incomplete products remaining')
+            ->assertSee('category_id='.$category->id, false)
+            ->assertSee(route('admin.products.incomplete.bulk.edit', $category), false)
+            ->assertDontSee('Other category product');
+
+        $this->get(route('admin.products.incomplete.bulk.edit', $category))
+            ->assertOk()
+            ->assertSee('Selected product 1')
+            ->assertSee('Selected product 13')
+            ->assertDontSee('Other category product')
+            ->assertDontSee('Complete category product')
+            ->assertSeeText('13 incomplete products in this category.');
+    }
+
+    public function test_bulk_editor_and_save_require_admin_access(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $edit = route('admin.products.incomplete.bulk.edit', $product->category_id);
+        $update = route('admin.products.incomplete.bulk.update', [$product->category_id, $product]);
+
+        $this->get($edit)->assertRedirect(route('admin.login'));
+        $this->post($update)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->get($edit)->assertForbidden();
+        $this->post($update)->assertForbidden();
+    }
+
+    public function test_bulk_save_replaces_images_and_preserves_other_products_and_fields(): void
+    {
+        $disk = Storage::fake('public');
+        $data = $this->productData();
+        $product = Product::query()->create([...$data, 'image_path' => 'products/shared.jpg', 'gallery_image_paths' => ['products/old.jpg']]);
+        $other = Product::query()->create([...$data, 'name' => 'Other product', 'image_path' => 'products/shared.jpg']);
+        $newCategory = Category::query()->create(['name' => 'Destination', 'slug' => 'destination']);
+        $disk->put('products/shared.jpg', 'shared');
+        $disk->put('products/old.jpg', 'old');
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->postJson(route('admin.products.incomplete.bulk.update', [$product->category_id, $product]), [
+                'version' => $product->bulkEditVersion(),
+                'name' => 'Updated product',
+                'category_id' => $newCategory->id,
+                'specifications' => 'Updated specifications',
+                'description' => 'Updated description',
+                'image_count' => 3,
+                'images' => [UploadedFile::fake()->image('main.jpg'), UploadedFile::fake()->image('side.jpg'), UploadedFile::fake()->image('back.jpg')],
+            ])->assertOk()->assertJsonPath('moved', true);
+
+        $product->refresh();
+        $this->assertSame('Updated product', $product->name);
+        $this->assertSame($newCategory->id, $product->category_id);
+        $this->assertSame('Updated specifications', $product->specifications);
+        $this->assertSame('Updated description', $product->description);
+        $this->assertSame(100, $product->price);
+        $this->assertCount(2, $product->gallery_image_paths);
+        $this->assertNotSame('products/shared.jpg', $product->image_path);
+        $disk->assertExists([$product->image_path, ...$product->gallery_image_paths, 'products/shared.jpg', 'products/old.jpg']);
+        $this->assertSame('products/shared.jpg', $other->refresh()->image_path);
+    }
+
+    public function test_bulk_save_preserves_images_without_uploads_and_allows_partial_saves(): void
+    {
+        $data = $this->productData();
+        $first = Product::query()->create([...$data, 'image_url' => 'https://example.com/main.jpg']);
+        $second = Product::query()->create([...$data, 'name' => 'Second product']);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        $this->postJson(route('admin.products.incomplete.bulk.update', [$first->category_id, $first]), [
+            'version' => $first->bulkEditVersion(),
+            'name' => 'Saved product',
+            'category_id' => $first->category_id,
+            'specifications' => 'New specs',
+            'description' => 'New description',
+            'image_count' => 0,
+        ])->assertOk()->assertJsonPath('moved', false);
+
+        $this->postJson(route('admin.products.incomplete.bulk.update', [$second->category_id, $second]), [
+            'version' => $second->bulkEditVersion(),
+            'name' => '',
+            'category_id' => $second->category_id,
+            'image_count' => 0,
+        ])->assertUnprocessable()->assertJsonValidationErrors('name');
+
+        $this->assertSame('Saved product', $first->refresh()->name);
+        $this->assertSame('https://example.com/main.jpg', $first->image_url);
+        $this->assertSame('Second product', $second->refresh()->name);
+    }
+
+    public function test_bulk_save_rejects_missing_or_invalid_uploads_without_changing_the_product(): void
+    {
+        Storage::fake('public');
+        $product = Product::query()->create($this->productData());
+        $url = route('admin.products.incomplete.bulk.update', [$product->category_id, $product]);
+        $data = [
+            'version' => $product->bulkEditVersion(),
+            'name' => 'Changed product',
+            'category_id' => $product->category_id,
+            'image_count' => 2,
+            'images' => [UploadedFile::fake()->image('one.jpg')],
+        ];
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->postJson($url, $data)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('images');
+
+        $data['image_count'] = 1;
+        $data['images'] = [UploadedFile::fake()->create('bad.txt', 1, 'text/plain')];
+        $this->postJson($url, $data)->assertUnprocessable()->assertJsonValidationErrors('images.0');
+        $this->assertSame('Product being reviewed', $product->refresh()->name);
+        $this->assertNull($product->image_path);
+    }
+
+    public function test_bulk_save_removes_new_images_if_the_database_save_fails(): void
+    {
+        $disk = Storage::fake('public');
+        $product = Product::query()->create($this->productData());
+        Event::listen('eloquent.saving: '.Product::class, function (): void {
+            throw new \RuntimeException('Database save failed.');
+        });
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->postJson(route('admin.products.incomplete.bulk.update', [$product->category_id, $product]), [
+                'version' => $product->bulkEditVersion(),
+                'name' => 'Changed product',
+                'category_id' => $product->category_id,
+                'image_count' => 1,
+                'images' => [UploadedFile::fake()->image('new.jpg')],
+            ])->assertInternalServerError();
+
+        $this->assertSame([], $disk->allFiles('products'));
+        $this->assertSame('Product being reviewed', $product->refresh()->name);
+        $this->assertNull($product->image_path);
+    }
+
+    public function test_bulk_save_rejects_out_of_category_and_stale_products(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $otherCategory = Category::query()->create(['name' => 'Other category', 'slug' => 'other-category']);
+        $data = [
+            'version' => $product->bulkEditVersion(),
+            'name' => 'Changed product',
+            'category_id' => $product->category_id,
+            'image_count' => 0,
+        ];
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->postJson(route('admin.products.incomplete.bulk.update', [$otherCategory, $product]), $data)
+            ->assertConflict();
+
+        $product->update(['description' => 'Changed elsewhere']);
+        $this->postJson(route('admin.products.incomplete.bulk.update', [$product->category_id, $product]), $data)
+            ->assertConflict()
+            ->assertJsonPath('message', 'This product was changed elsewhere. Reload the page before editing it again.');
+        $this->assertSame('Product being reviewed', $product->refresh()->name);
+        $this->assertSame('Changed elsewhere', $product->description);
     }
 
     public function test_editing_product_content_updates_the_report_and_cleans_up_gallery_files(): void
@@ -188,6 +365,17 @@ class ProductCompletenessTest extends TestCase
 
         $this->assertModelMissing($product);
         $this->get($report)->assertOk()->assertDontSee($delete);
+    }
+
+    public function test_deleting_an_incomplete_product_preserves_the_category_filter(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->delete(route('admin.products.destroy', $product), [
+                'return_to' => 'incomplete',
+                'category_id' => $product->category_id,
+                'search' => 'reviewed',
+            ])->assertRedirect(route('admin.products.incomplete', ['search' => 'reviewed', 'category_id' => $product->category_id]));
     }
 
     public function test_deleting_all_incomplete_products_requires_admin_access(): void

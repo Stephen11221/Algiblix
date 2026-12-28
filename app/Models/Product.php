@@ -35,6 +35,10 @@ class Product extends Model
 {
     public const MAX_IMAGES = 4;
 
+    public const MAX_IMAGE_DIMENSION = 6000;
+
+    public const MAX_IMAGE_SIZE_KILOBYTES = 20480;
+
     #[Scope]
     protected function visibleOnStorefront(Builder $query): Builder
     {
@@ -79,6 +83,19 @@ class Product extends Model
             'description' => ['count' => $description, 'passed' => $description >= 270 && $description <= 300],
             'images' => ['count' => $images, 'passed' => $images >= 3 && $images <= self::MAX_IMAGES],
         ];
+    }
+
+    public function bulkEditVersion(): string
+    {
+        return hash('sha256', json_encode([
+            $this->name,
+            $this->category_id,
+            $this->specifications,
+            $this->description,
+            $this->image_path,
+            $this->image_url,
+            $this->gallery_image_paths,
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function countWords(?string $text): int

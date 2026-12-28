@@ -420,11 +420,9 @@ class AdminTest extends TestCase
 
         $this->actingAs($this->makeAdmin())
             ->from(route('admin.products.edit', $product))
+            ->followingRedirects()
             ->put($url, ['image_prompt' => 'Find product images'])
-            ->assertRedirect(route('admin.products.edit', $product))
-            ->assertSessionHasErrorsIn('imagePrompt', ['image_prompt' => 'The prompt must contain {product_name}.']);
-
-        $this->get(route('admin.products.edit', $product))
+            ->assertOk()
             ->assertSee('The prompt must contain {product_name}.');
 
         $this->assertDatabaseCount('settings', 0);

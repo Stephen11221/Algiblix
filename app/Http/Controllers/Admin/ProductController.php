@@ -20,10 +20,6 @@ class ProductController extends Controller
 {
     private const DEFAULT_IMAGE_PROMPT = 'Find 4 product images for: {product_name}';
 
-    private const MAX_IMAGE_DIMENSION = 6000;
-
-    private const MAX_IMAGE_SIZE_KILOBYTES = 20480;
-
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('search', ''));
@@ -92,6 +88,11 @@ class ProductController extends Controller
 
     public function destroy(Request $request, Product $product): RedirectResponse
     {
+        $categoryId = null;
+        if ($request->input('return_to') === 'incomplete') {
+            $categoryId = $request->validate(['category_id' => ['nullable', 'integer', 'min:1']])['category_id'] ?? null;
+        }
+
         $name = $product->name;
         $imagePaths = DB::transaction(function () use ($product): array {
             $product = Product::query()->lockForUpdate()->findOrFail($product->id);
@@ -106,6 +107,9 @@ class ProductController extends Controller
         if ($request->input('return_to') === 'incomplete') {
             $search = $request->input('search');
             $filters = \is_string($search) && $search !== '' ? ['search' => mb_substr($search, 0, 120)] : [];
+            if ($categoryId !== null) {
+                $filters['category_id'] = $categoryId;
+            }
 
             return redirect()->route('admin.products.incomplete', $filters)->with('success', "{$name} was deleted.");
         }
@@ -254,7 +258,7 @@ class ProductController extends Controller
     private function validatedData(Request $request, ?Product $product = null): array
     {
         $maximumGalleryImages = Product::MAX_IMAGES - 1;
-        $imageDimensions = 'dimensions:max_width='.self::MAX_IMAGE_DIMENSION.',max_height='.self::MAX_IMAGE_DIMENSION;
+        $imageDimensions = 'dimensions:max_width='.Product::MAX_IMAGE_DIMENSION.',max_height='.Product::MAX_IMAGE_DIMENSION;
 
         return $request->validate([
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
@@ -263,13 +267,13 @@ class ProductController extends Controller
             'specifications' => ['nullable', 'string', 'max:10000'],
             'price' => ['required', 'integer', 'min:0', 'max:4294967295'],
             'compare_at_price' => ['nullable', 'integer', 'gte:price', 'max:4294967295'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.Product::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'remove_image' => ['sometimes', 'boolean'],
             'product_images' => ['sometimes', 'array', 'max:4'],
-            'product_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
+            'product_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.Product::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
             'gallery_images' => ['sometimes', 'array', "max:{$maximumGalleryImages}"],
-            'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
+            'gallery_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.Product::MAX_IMAGE_SIZE_KILOBYTES, $imageDimensions],
             'remove_gallery_images' => ['sometimes', 'array'],
             'remove_gallery_images.*' => ['required', 'string', 'max:255'],
             'badge' => ['nullable', 'string', 'max:50'],

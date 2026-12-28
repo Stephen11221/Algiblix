@@ -35,15 +35,26 @@
                 <span aria-hidden="true">⌕</span>
                 <input type="search" name="search" value="{{ $search }}" maxlength="120" placeholder="Find a product..." aria-label="Search incomplete products">
             </label>
-            <button class="admin-button admin-button--light" type="submit">Search</button>
-            @if ($search !== '')
+            <label class="admin-field">Category
+                <select name="category_id">
+                    <option value="">All categories</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <button class="admin-button admin-button--light" type="submit">Filter</button>
+            @if ($search !== '' || $categoryId !== null)
                 <a class="admin-link" href="{{ route('admin.products.incomplete') }}">Clear</a>
+            @endif
+            @if ($categoryId !== null)
+                <a class="admin-button admin-button--light" href="{{ route('admin.products.incomplete.bulk.edit', $categoryId) }}">Edit category products</a>
             @endif
         </form>
 
         @if ($products->isEmpty())
             <div class="admin-empty">
-                <strong>{{ $search !== '' || $products->currentPage() > 1 ? 'No incomplete products found on this page.' : 'All products meet the content requirements.' }}</strong>
+                <strong>{{ $search !== '' || $categoryId !== null || $products->currentPage() > 1 ? 'No incomplete products found on this page.' : 'All products meet the content requirements.' }}</strong>
             </div>
         @else
             <div class="admin-table-wrap">
@@ -79,6 +90,7 @@
                                             @method('DELETE')
                                             <input type="hidden" name="return_to" value="incomplete">
                                             <input type="hidden" name="search" value="{{ $search }}">
+                                            @if ($categoryId !== null)<input type="hidden" name="category_id" value="{{ $categoryId }}">@endif
                                             <button type="submit" aria-label="Delete {{ $product->name }}">Delete</button>
                                         </form>
                                     </div>
