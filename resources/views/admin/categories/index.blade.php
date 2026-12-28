@@ -8,6 +8,7 @@
         <div><span class="admin-eyebrow">A PLACE FOR EVERYTHING</span><h1>Categories<span>.</span></h1><p>Keep your products easy to find.</p></div>
         <div class="admin-page-heading__actions">
             <a class="admin-button admin-button--light" href="{{ route('admin.categories.without-images') }}">Categories without images</a>
+            <a class="admin-button admin-button--light" href="{{ route('admin.categories.duplicates') }}">Review possible duplicates</a>
             <a class="admin-button admin-button--template" href="{{ route('admin.categories.import.template') }}">Download Excel template <span>↓</span></a>
             <a class="admin-button admin-button--light" href="{{ route('admin.categories.import') }}">Import CSV <span>↑</span></a>
             <a class="admin-button admin-button--dark" href="{{ route('admin.categories.create') }}">Add a category <span>+</span></a>

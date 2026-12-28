@@ -34,6 +34,66 @@ class CategoryController extends Controller
         return view('admin.categories.without-images', compact('categories'));
     }
 
+    public function duplicates(Request $request): View
+    {
+        $categories = Category::query()->withCount('products')->orderBy('name')->get();
+        $matches = [];
+        $words = $categories->map(fn (Category $category): array => $this->categoryNameWords($category->name));
+
+        foreach ($categories as $index => $first) {
+            foreach ($categories->slice($index + 1) as $secondIndex => $second) {
+                if ($this->categoryNamesMayMatch($words[$index], $words[$secondIndex])) {
+                    $matches[] = [$first, $second];
+                }
+            }
+        }
+
+        if ($request->query('results') === '1') {
+            return view('admin.categories.duplicate-results', compact('matches'));
+        }
+
+        return view('admin.categories.duplicates', compact('matches'));
+    }
+
+    private function categoryNameWords(string $name): array
+    {
+        $normalized = Str::of($name)->ascii()->lower()->replaceMatches('/[^a-z0-9]+/', ' ')->trim()->toString();
+
+        return $normalized === '' ? [] : explode(' ', $normalized);
+    }
+
+    private function categoryNamesMayMatch(array $first, array $second): bool
+    {
+        if ($first === [] || $second === []) {
+            return false;
+        }
+
+        if (count($first) > count($second)) {
+            [$first, $second] = [$second, $first];
+        }
+
+        foreach ($first as $word) {
+            $found = false;
+
+            foreach ($second as $index => $candidate) {
+                $length = max(strlen($word), strlen($candidate));
+                $distance = $length >= 6 ? min(2, intdiv($length, 5)) : 0;
+
+                if ($word === $candidate || ($distance > 0 && levenshtein($word, $candidate) <= $distance)) {
+                    unset($second[$index]);
+                    $found = true;
+                    break;
+                }
+            }
+
+            if (! $found) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function create(): View
     {
         return view('admin.categories.create', [

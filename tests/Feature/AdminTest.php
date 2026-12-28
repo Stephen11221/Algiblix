@@ -50,6 +50,55 @@ class AdminTest extends TestCase
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
     }
 
+    public function test_duplicate_category_review_requires_admin_access(): void
+    {
+        $url = route('admin.categories.duplicates', ['results' => 1]);
+
+        $this->get($url)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+    }
+
+    public function test_duplicate_category_review_finds_similar_names_without_changing_categories(): void
+    {
+        $accessories = Category::query()->create(['name' => 'Accessories', 'slug' => 'accessories', 'image_url' => 'https://example.com/image.jpg']);
+        $computers = Category::query()->create(['name' => 'Computer Accessoriis', 'slug' => 'computer-accessoriis']);
+        $storage = Category::query()->create(['name' => 'Storage', 'slug' => 'storage']);
+        $storageLower = Category::query()->create(['name' => 'storage', 'slug' => 'storage-lower']);
+        $unrelated = Category::query()->create(['name' => 'Garden Tools', 'slug' => 'garden-tools']);
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.categories.index'))
+            ->assertOk()
+            ->assertSee(route('admin.categories.duplicates'));
+
+        $this->get(route('admin.categories.duplicates'))
+            ->assertOk()
+            ->assertSee('No categories are merged automatically.')
+            ->assertSee('Computer Accessoriis')
+            ->assertSee('Accessories')
+            ->assertSee('Storage')
+            ->assertSee('storage')
+            ->assertSee('Has image')
+            ->assertSee('Suggested to keep')
+            ->assertSee(route('admin.categories.edit', $accessories))
+            ->assertDontSee('Garden Tools');
+
+        $this->get(route('admin.categories.duplicates', ['results' => 1]))
+            ->assertOk()
+            ->assertSee('Computer Accessoriis')
+            ->assertDontSee('<!DOCTYPE html>', false);
+
+        $computers->update(['name' => 'Desktop hardware']);
+        $this->get(route('admin.categories.duplicates', ['results' => 1]))
+            ->assertOk()
+            ->assertDontSee('Computer Accessoriis')
+            ->assertDontSee('Desktop hardware');
+
+        foreach ([$accessories, $computers, $storage, $storageLower, $unrelated] as $category) {
+            $this->assertModelExists($category);
+        }
+    }
+
     public function test_admin_can_find_and_edit_categories_without_images(): void
     {
         $missing = Category::query()->create(['name' => 'No Image Category', 'slug' => 'no-image-category', 'is_active' => false]);
