@@ -34,6 +34,7 @@
             @if ($product['label'])
                 <span class="product-detail__badge">{{ $product['label'] }}</span>
             @endif
+            <a class="button button--outline product-image-search" href="https://www.pinterest.com/search/pins/?q={{ rawurlencode($product['name']) }}" target="_blank" rel="noopener noreferrer" aria-label="Find images of {{ $product['name'] }} on Pinterest (opens in a new tab)">Find images on Pinterest ↗</a>
             <h1 id="product-title">{{ $product['name'] }}</h1>
             <div class="product-detail__purchase">
                 @include('partials.product-purchase', ['product' => $product])

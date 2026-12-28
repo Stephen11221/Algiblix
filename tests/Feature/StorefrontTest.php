@@ -129,6 +129,21 @@ class StorefrontTest extends TestCase
         $this->get($page)->assertSee('1 × HP EliteBook 840 G11');
     }
 
+    public function test_product_pages_link_to_pinterest_image_search_with_encoded_product_names(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $product->update(['name' => 'HP & <Pro> + Test']);
+
+        $searchUrl = 'https://www.pinterest.com/search/pins/?q=HP%20%26%20%3CPro%3E%20%2B%20Test';
+
+        foreach ([route('home'), route('catalog'), route('products.show', $product)] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSeeInOrder([$searchUrl, 'Find images on Pinterest', 'HP &amp; &lt;Pro&gt; + Test</'], false)
+                ->assertDontSee('HP & <Pro> + Test', false);
+        }
+    }
+
     public function test_direct_product_links_hide_unpublished_and_nonexistent_products(): void
     {
         $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();

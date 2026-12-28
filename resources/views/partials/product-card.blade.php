@@ -17,6 +17,7 @@
     </a>
     <div class="product-card__info">
         <span class="product-card__category">{{ $product['category'] }}</span>
+        <a class="button button--outline product-image-search" href="https://www.pinterest.com/search/pins/?q={{ rawurlencode($product['name']) }}" target="_blank" rel="noopener noreferrer" aria-label="Find images of {{ $product['name'] }} on Pinterest (opens in a new tab)">Find images on Pinterest ↗</a>
         <h3><a href="{{ $productUrl }}">{{ $product['name'] }}</a></h3>
         @if ($preview !== $details)
             <details class="product-card__description">
