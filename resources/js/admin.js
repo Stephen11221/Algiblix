@@ -1,3 +1,5 @@
+import './bulk-incomplete';
+
 document.querySelectorAll('form[data-confirm]').forEach((form) => {
     form.addEventListener('submit', (event) => {
         if (!window.confirm(form.dataset.confirm ?? 'Are you sure?')) {
@@ -5,5 +7,3 @@ document.querySelectorAll('form[data-confirm]').forEach((form) => {
         }
     });
 });
-import './bulk-incomplete';
-

@@ -7,12 +7,17 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
+ * @property int $category_id
  * @property string $name
+ * @property string|null $description
+ * @property string|null $specifications
  * @property string|null $image_path
+ * @property string|null $image_url
  * @property array<int, string>|null $gallery_image_paths
  */
 #[Fillable([
@@ -66,9 +71,14 @@ class Product extends Model
 
     public function getImageAttribute(): ?string
     {
-        return $this->image_path
-            ? Storage::disk('public')->url($this->image_path)
-            : $this->image_url;
+        if ($this->image_path) {
+            /** @var FilesystemAdapter $disk */
+            $disk = Storage::disk('public');
+
+            return $disk->url($this->image_path);
+        }
+
+        return $this->image_url;
     }
 
     /** @return array<string, array{count: int, passed: bool}> */
@@ -76,7 +86,7 @@ class Product extends Model
     {
         $specifications = $this->countWords($this->specifications);
         $description = $this->countWords($this->description);
-        $images = count($this->gallery_image_paths ?? []) + (filled($this->image_path) || filled($this->image_url) ? 1 : 0);
+        $images = \count($this->gallery_image_paths ?? []) + (filled($this->image_path) || filled($this->image_url) ? 1 : 0);
 
         return [
             'specifications' => ['count' => $specifications, 'passed' => $specifications >= 150 && $specifications <= 240],

@@ -30,6 +30,7 @@ if (editor) {
     window.addEventListener('beforeunload', (event) => {
         if (dirty.size > 0 || saving) {
             event.preventDefault();
+            event.returnValue = '';
         }
     });
 
@@ -60,11 +61,14 @@ if (editor) {
                 continue;
             }
 
+            const controller = new AbortController();
+            const timeout = window.setTimeout(() => controller.abort(), 120000);
             try {
                 const response = await fetch(item.form.action, {
                     method: 'POST',
                     headers: { Accept: 'application/json' },
                     body: item.data,
+                    signal: controller.signal,
                 });
                 const result = await response.json().catch(() => ({}));
                 if (!response.ok) {
@@ -96,6 +100,8 @@ if (editor) {
             } catch {
                 productStatus.textContent = 'Could not confirm the save. Reload to check whether it completed before retrying.';
                 failed++;
+            } finally {
+                window.clearTimeout(timeout);
             }
         }
 

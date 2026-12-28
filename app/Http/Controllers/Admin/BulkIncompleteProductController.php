@@ -20,7 +20,7 @@ class BulkIncompleteProductController extends Controller
     public function edit(Category $category): View
     {
         $products = $category->products()->orderBy('name')->get()
-            ->filter(fn (Product $product): bool => in_array(false, array_column($product->contentChecks(), 'passed'), true));
+            ->filter(fn (Product $product): bool => \in_array(false, array_column($product->contentChecks(), 'passed'), true));
 
         return view('admin.products.incomplete-bulk', [
             'category' => $category,
@@ -46,7 +46,7 @@ class BulkIncompleteProductController extends Controller
         ]);
 
         $images = $request->file('images', []);
-        if ((int) $data['image_count'] !== count($images)) {
+        if ((int) $data['image_count'] !== \count($images)) {
             throw ValidationException::withMessages([
                 'images' => 'Not all selected images were received. Check the server upload limits and try again.',
             ]);
@@ -79,7 +79,7 @@ class BulkIncompleteProductController extends Controller
                 if ($newPaths !== []) {
                     $product->image_path = $newPaths[0];
                     $product->image_url = null;
-                    $product->gallery_image_paths = array_slice($newPaths, 1) ?: null;
+                    $product->gallery_image_paths = \array_slice($newPaths, 1) ?: null;
                 }
 
                 $product->save();
