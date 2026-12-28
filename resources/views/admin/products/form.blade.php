@@ -6,35 +6,25 @@
     @if ($product->exists) @method('PUT') @endif
     <div class="admin-form-grid">
         @if ($product->exists)
-            @php
-                $imagePrompt = <<<PROMPT
-                Generate exactly four separate, high-resolution product image files for: {$product->name}.
-
-                First, research the exact product model and use available reference images to ensure visual accuracy.
-
-                Generate each image individually, one at a time. Each image must show only one complete product in one view. Return four separate, individually downloadable images:
-
-                1. Front-view product image.
-                2. Side-view product image.
-                3. Rear-view product image.
-                4. Angled 45-degree product image.
-                Requirements:
-
-                - Never combine multiple views or products in one image. Do not make a collage, grid, contact sheet or composite.
-                - If you cannot generate four separate images, say so instead of combining them into one image.
-                - Use a pure white background.
-                - Maintain consistent product design, colour, branding and proportions.
-                - Use professional e-commerce studio lighting.
-                - Use a square 1:1 aspect ratio.
-                - No watermarks, promotional text or additional accessories.
-                - Do not invent unverified product features.
-                - Start image generation immediately without asking questions.
-                - Identify the images as AI-generated and disclose any uncertainty about the product's appearance.
-                PROMPT;
-            @endphp
             <div class="admin-field--wide flex flex-wrap gap-2">
                 <a class="admin-button admin-button--light" href="https://www.pinterest.com/search/pins/?q={{ rawurlencode($product->name) }}" target="_blank" rel="noopener noreferrer" aria-label="Find images of {{ $product->name }} on Pinterest (opens in a new tab)">Find images on Pinterest ↗</a>
-                <a class="admin-button admin-button--light" href="https://chatgpt.com/?q={{ rawurlencode($imagePrompt) }}" target="_blank" rel="noopener noreferrer" aria-label="Generate 4 images of {{ $product->name }} with ChatGPT (opens in a new tab)">Search with ChatGPT ↗</a>
+                @foreach (['Front' => 'front view', 'Side' => 'side view', 'Rear' => 'rear view', '45-degree' => '45-degree angled view'] as $label => $view)
+                    @php
+                        $imagePrompt = <<<PROMPT
+                        Generate one high-resolution product image of {$product->name}, showing the {$view}.
+
+                        First, research the exact product model and use available reference images to ensure visual accuracy.
+
+                        Show one complete product in one view only. Do not create a collage, grid, composite or multiple views.
+                        Use a pure white background, professional e-commerce studio lighting and a square 1:1 aspect ratio.
+                        Preserve the verified product design, colour, branding and proportions. Do not invent unverified features.
+                        Do not include watermarks, promotional text or additional accessories.
+                        Start image generation immediately without asking questions.
+                        Identify the image as AI-generated and disclose any uncertainty about the product's appearance.
+                        PROMPT;
+                    @endphp
+                    <a class="admin-button admin-button--light" href="https://chatgpt.com/?q={{ rawurlencode($imagePrompt) }}" target="_blank" rel="noopener noreferrer" aria-label="Generate a {{ $view }} image of {{ $product->name }} with ChatGPT (opens in a new tab)">ChatGPT: {{ $label }} ↗</a>
+                @endforeach
             </div>
         @endif
         <label class="admin-field admin-field--wide">Product name <span>*</span><input name="name" value="{{ old('name', $product->name) }}" maxlength="255" required>@error('name')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
