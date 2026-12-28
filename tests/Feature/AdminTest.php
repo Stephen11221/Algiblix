@@ -352,11 +352,11 @@ class AdminTest extends TestCase
         $product->update(['name' => 'HP & <Pro> + Test']);
 
         $prompt = <<<'PROMPT'
-        Generate exactly four separate, high-resolution product images for: HP & <Pro> + Test.
+        Generate exactly four separate, high-resolution product image files for: HP & <Pro> + Test.
 
         First, research the exact product model and use available reference images to ensure visual accuracy.
 
-        Generate the following four images:
+        Generate each image individually, one at a time. Each image must show only one complete product in one view. Return four separate, individually downloadable images:
 
         1. Front-view product image.
         2. Side-view product image.
@@ -364,7 +364,8 @@ class AdminTest extends TestCase
         4. Angled 45-degree product image.
         Requirements:
 
-        - Generate four individual images, not a collage.
+        - Never combine multiple views or products in one image. Do not make a collage, grid, contact sheet or composite.
+        - If you cannot generate four separate images, say so instead of combining them into one image.
         - Use a pure white background.
         - Maintain consistent product design, colour, branding and proportions.
         - Use professional e-commerce studio lighting.
