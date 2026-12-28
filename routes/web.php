@@ -42,6 +42,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/categories/import/template', [CategoryImportController::class, 'template'])->name('categories.import.template');
         Route::get('/categories/without-images', [CategoryController::class, 'withoutImages'])->name('categories.without-images');
         Route::get('/categories/duplicates', [CategoryController::class, 'duplicates'])->name('categories.duplicates');
+        Route::get('/categories/merge/{first}/{second}', [CategoryController::class, 'confirmMerge'])->whereNumber(['first', 'second'])->name('categories.merge.confirm');
+        Route::post('/categories/merge', [CategoryController::class, 'merge'])->name('categories.merge');
         Route::get('/categories/import', [CategoryImportController::class, 'create'])->name('categories.import');
         Route::post('/categories/import', [CategoryImportController::class, 'store'])->name('categories.import.store');
         Route::delete('/categories', [CategoryController::class, 'destroyEmpty'])->name('categories.destroy-empty');

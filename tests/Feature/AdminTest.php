@@ -99,6 +99,110 @@ class AdminTest extends TestCase
         }
     }
 
+    public function test_category_merge_requires_admin_access(): void
+    {
+        $first = Category::query()->where('name', 'Laptops')->firstOrFail();
+        $second = Category::query()->where('name', 'Computers')->firstOrFail();
+        $confirmation = route('admin.categories.merge.confirm', ['first' => $first, 'second' => $second]);
+        $data = ['first_id' => $first->id, 'second_id' => $second->id, 'keep_id' => $first->id];
+
+        $this->get($confirmation)->assertRedirect(route('admin.login'));
+        $this->post(route('admin.categories.merge'), $data)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->get($confirmation)->assertForbidden();
+        $this->post(route('admin.categories.merge'), $data)->assertForbidden();
+
+        $this->assertModelExists($first);
+        $this->assertModelExists($second);
+    }
+
+    public function test_admin_can_choose_category_to_keep_and_merge_products(): void
+    {
+        $disk = Storage::fake('public');
+        $first = Category::query()->create(['name' => 'Storage Devices', 'slug' => 'storage-devices', 'image_path' => 'categories/storage.jpg']);
+        $second = Category::query()->create(['name' => 'Storage', 'slug' => 'storage']);
+        $disk->put('categories/storage.jpg', 'image');
+        $product = Product::query()->create(['name' => 'Merge Drive', 'category_id' => $first->id, 'price' => 100, 'stock_quantity' => 1]);
+        $keepProduct = Product::query()->create(['name' => 'Existing Drive', 'category_id' => $second->id, 'price' => 100, 'stock_quantity' => 1]);
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.categories.duplicates'))
+            ->assertOk()
+            ->assertSee(route('admin.categories.merge.confirm', ['first' => $second, 'second' => $first]));
+
+        $confirmation = route('admin.categories.merge.confirm', ['first' => $first, 'second' => $second]);
+        $this->get($confirmation)
+            ->assertOk()
+            ->assertSee('value="'.$first->id.'" checked', false)
+            ->assertSee('The other category and its details will be deleted')
+            ->assertSee('Confirm merge');
+
+        $this->post(route('admin.categories.merge'), [
+            'first_id' => $first->id,
+            'second_id' => $second->id,
+            'keep_id' => $second->id,
+        ])->assertRedirect(route('admin.categories.duplicates'))
+            ->assertSessionHas('success', 'Storage Devices was merged into Storage. Uploaded image files were retained.');
+
+        $this->assertModelMissing($first);
+        $this->assertModelExists($second);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'category_id' => $second->id]);
+        $this->assertDatabaseHas('products', ['id' => $keepProduct->id, 'category_id' => $second->id]);
+        $disk->assertExists('categories/storage.jpg');
+    }
+
+    public function test_category_merge_rejects_invalid_or_stale_category_choices(): void
+    {
+        $first = Category::query()->where('name', 'Laptops')->firstOrFail();
+        $second = Category::query()->where('name', 'Computers')->firstOrFail();
+        $other = Category::query()->where('name', 'Peripherals')->firstOrFail();
+        $url = route('admin.categories.merge');
+        $this->actingAs($this->makeAdmin());
+
+        $this->from(route('admin.categories.duplicates'))->post($url, [
+            'first_id' => $first->id, 'second_id' => $first->id, 'keep_id' => $first->id,
+        ])->assertSessionHasErrors('second_id');
+        $this->from(route('admin.categories.duplicates'))->post($url, [
+            'first_id' => $second->id, 'second_id' => (string) $second->id, 'keep_id' => $second->id,
+        ])->assertSessionHasErrors('second_id');
+        $this->from(route('admin.categories.duplicates'))->post($url, [
+            'first_id' => $first->id, 'second_id' => $second->id, 'keep_id' => $other->id,
+        ])->assertSessionHasErrors('keep_id');
+        $this->from(route('admin.categories.duplicates'))->post($url, [
+            'first_id' => [$first->id], 'second_id' => $second->id, 'keep_id' => $second->id,
+        ])->assertSessionHasErrors('first_id');
+        $this->post($url, [
+            'first_id' => $first->id, 'second_id' => 999999, 'keep_id' => $first->id,
+        ])->assertRedirect(route('admin.categories.duplicates'))
+            ->assertSessionHas('error', 'One of the categories no longer exists. No categories were merged.');
+
+        $this->assertModelExists($first);
+        $this->assertModelExists($second);
+        $this->assertModelExists($other);
+    }
+
+    public function test_category_merge_keeps_selected_image_and_requires_a_choice_for_ties(): void
+    {
+        $withImage = Category::query()->create(['name' => 'Storage Devices', 'slug' => 'storage-devices', 'image_url' => 'https://example.com/image.jpg']);
+        $withoutImage = Category::query()->create(['name' => 'Storage', 'slug' => 'storage']);
+        $product = Product::query()->create(['name' => 'External Drive', 'category_id' => $withoutImage->id, 'price' => 100, 'stock_quantity' => 1]);
+        $equalFirst = Category::query()->create(['name' => 'Screen', 'slug' => 'screen']);
+        $equalSecond = Category::query()->create(['name' => 'Screens', 'slug' => 'screens']);
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.categories.merge.confirm', ['first' => $equalFirst, 'second' => $equalSecond]))
+            ->assertOk()
+            ->assertDontSee('value="'.$equalFirst->id.'" checked', false)
+            ->assertDontSee('value="'.$equalSecond->id.'" checked', false);
+
+        $this->post(route('admin.categories.merge'), [
+            'first_id' => $withImage->id, 'second_id' => $withoutImage->id, 'keep_id' => $withImage->id,
+        ])->assertRedirect(route('admin.categories.duplicates'));
+
+        $this->assertDatabaseHas('categories', ['id' => $withImage->id, 'image_url' => 'https://example.com/image.jpg']);
+        $this->assertModelMissing($withoutImage);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'category_id' => $withImage->id]);
+    }
+
     public function test_admin_can_find_and_edit_categories_without_images(): void
     {
         $missing = Category::query()->create(['name' => 'No Image Category', 'slug' => 'no-image-category', 'is_active' => false]);

@@ -3,16 +3,10 @@
 @else
     <div class="admin-table-wrap">
         <table class="admin-table">
-            <thead><tr><th>Category</th><th>Possible duplicate</th></tr></thead>
+            <thead><tr><th>Category</th><th>Possible duplicate</th><th>Action</th></tr></thead>
             <tbody>
                 @foreach ($matches as [$first, $second])
-                    @php
-                        $firstHasImage = (bool) $first->image;
-                        $secondHasImage = (bool) $second->image;
-                        $recommended = $firstHasImage !== $secondHasImage
-                            ? ($firstHasImage ? $first->id : $second->id)
-                            : ($first->products_count === $second->products_count ? null : ($first->products_count > $second->products_count ? $first->id : $second->id));
-                    @endphp
+                    @php($recommended = \App\Models\Category::preferredForMerge($first, $second))
                     <tr>
                         @foreach ([$first, $second] as $category)
                             <td>
@@ -23,6 +17,7 @@
                                 @endif
                             </td>
                         @endforeach
+                        <td><a class="admin-button admin-button--light" href="{{ route('admin.categories.merge.confirm', ['first' => $first, 'second' => $second]) }}">Merge</a></td>
                     </tr>
                 @endforeach
             </tbody>

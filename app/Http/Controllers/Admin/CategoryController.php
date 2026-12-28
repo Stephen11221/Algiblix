@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CategoryController extends Controller
 {
@@ -53,6 +54,69 @@ class CategoryController extends Controller
         }
 
         return view('admin.categories.duplicates', compact('matches'));
+    }
+
+    public function confirmMerge(Category $first, Category $second): View|RedirectResponse
+    {
+        if ($first->is($second)) {
+            return redirect()->route('admin.categories.duplicates')->with('error', 'Choose two different categories to merge.');
+        }
+
+        $first->loadCount('products');
+        $second->loadCount('products');
+
+        return view('admin.categories.merge', [
+            'first' => $first,
+            'second' => $second,
+            'recommended' => Category::preferredForMerge($first, $second),
+        ]);
+    }
+
+    public function merge(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'first_id' => ['required', 'integer', 'min:1'],
+            'second_id' => ['required', 'integer', 'min:1', 'different:first_id'],
+            'keep_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $firstId = (int) $data['first_id'];
+        $secondId = (int) $data['second_id'];
+        $keepId = (int) $data['keep_id'];
+
+        if ($firstId === $secondId) {
+            throw ValidationException::withMessages(['second_id' => 'Choose two different categories to merge.']);
+        }
+
+        if ($keepId !== $firstId && $keepId !== $secondId) {
+            throw ValidationException::withMessages(['keep_id' => 'Choose one of the two categories to keep.']);
+        }
+
+        $removeId = $keepId === $firstId ? $secondId : $firstId;
+
+        $result = DB::transaction(function () use ($firstId, $secondId, $keepId, $removeId): ?array {
+            $categories = Category::query()->whereIn('id', [$firstId, $secondId])
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $keep = $categories->get($keepId);
+            $remove = $categories->get($removeId);
+
+            if ($keep === null || $remove === null) {
+                return null;
+            }
+
+            $remove->products()->update(['category_id' => $keep->id]);
+            $remove->delete();
+
+            return [$keep->name, $remove->name];
+        }, 3);
+
+        if ($result === null) {
+            return redirect()->route('admin.categories.duplicates')
+                ->with('error', 'One of the categories no longer exists. No categories were merged.');
+        }
+
+        return redirect()->route('admin.categories.duplicates')
+            ->with('success', "{$result[1]} was merged into {$result[0]}. Uploaded image files were retained.");
     }
 
     private function categoryNameWords(string $name): array
