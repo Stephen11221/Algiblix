@@ -10,21 +10,21 @@
                 $imagePrompt = <<<PROMPT
                 Generate exactly four separate, high-resolution product image files for: {$product->name}.
 
-                First, research the exact product model and use available reference images to ensure visual accuracy.
+                First, research the exact product model and find reliable manufacturer or retailer reference images. Use the same verified product reference in each generation operation.
 
-                Generate each image individually, one at a time. Each image must show only one complete product in one view. Return four separate, individually downloadable images:
+                Generate four independent, individually downloadable images, one at a time, using a separate image-generation operation for each:
                 1. Front view.
-                2. Side view.
-                3. Rear view.
+                2. Rear view.
+                3. Side view.
                 4. 45-degree angled view.
 
-                Never combine multiple views or products in one image. Do not make a collage, grid, contact sheet or composite.
-                If you cannot generate four separate images, say so instead of combining them into one image.
-                Use a pure white background, professional e-commerce studio lighting and a square 1:1 aspect ratio.
-                Preserve the verified product design, colour, branding and proportions across all images. Do not invent unverified features.
-                Do not include watermarks, promotional text or additional accessories.
-                Start image generation immediately without asking questions.
-                Identify the images as AI-generated and disclose any uncertainty about the product's appearance.
+                Each image must show one complete product from one angle, centred with sufficient white space. Never combine views into a collage, grid, contact sheet or composite.
+                Use a pure white background (#FFFFFF), professional e-commerce studio lighting and a square 1:1 aspect ratio. Prefer 2048 x 2048 pixels or higher where supported.
+                Maintain the same verified design, colour, branding, materials, proportions, button placement and physical features across all images. Do not invent unverified features.
+                Do not include watermarks, promotional text, packaging or additional accessories.
+                Start immediately without asking questions and continue after the first image until all four are generated.
+                If four independent images cannot be generated, explicitly state the limitation instead of combining them.
+                Outside the images, identify them as AI-generated, cite the reference source and disclose any uncertainty about the product's appearance.
                 PROMPT;
             @endphp
             <div class="admin-field--wide flex flex-wrap gap-2">
