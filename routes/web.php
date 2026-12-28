@@ -40,6 +40,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/catalog-import/image-template', [CatalogImportController::class, 'template'])->name('catalog-import.image-template');
         Route::delete('/products', [ProductController::class, 'destroyAll'])->name('products.destroy-all');
         Route::get('/categories/import/template', [CategoryImportController::class, 'template'])->name('categories.import.template');
+        Route::get('/categories/without-images', [CategoryController::class, 'withoutImages'])->name('categories.without-images');
         Route::get('/categories/import', [CategoryImportController::class, 'create'])->name('categories.import');
         Route::post('/categories/import', [CategoryImportController::class, 'store'])->name('categories.import.store');
         Route::delete('/categories', [CategoryController::class, 'destroyEmpty'])->name('categories.destroy-empty');

@@ -42,6 +42,65 @@ class AdminTest extends TestCase
         $this->delete(route('admin.categories.destroy-empty'))->assertForbidden();
     }
 
+    public function test_categories_without_images_report_requires_admin_access(): void
+    {
+        $url = route('admin.categories.without-images');
+
+        $this->get($url)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+    }
+
+    public function test_admin_can_find_and_edit_categories_without_images(): void
+    {
+        $missing = Category::query()->create(['name' => 'No Image Category', 'slug' => 'no-image-category', 'is_active' => false]);
+        $empty = Category::query()->create(['name' => 'Empty Image Category', 'slug' => 'empty-image-category', 'image_path' => '', 'image_url' => '']);
+        Category::query()->create(['name' => 'Uploaded Image Category', 'slug' => 'uploaded-image-category', 'image_path' => 'categories/image.jpg']);
+        Category::query()->create(['name' => 'URL Image Category', 'slug' => 'url-image-category', 'image_url' => 'https://example.com/image.jpg']);
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.categories.index'))
+            ->assertOk()
+            ->assertSee(route('admin.categories.without-images'));
+
+        $this->get(route('admin.categories.without-images'))
+            ->assertOk()
+            ->assertSee($missing->name)
+            ->assertSee($empty->name)
+            ->assertSee(route('admin.categories.edit', $missing))
+            ->assertSee('Hidden')
+            ->assertDontSee('Uploaded Image Category')
+            ->assertDontSee('URL Image Category');
+
+        $missing->update(['image_url' => 'https://example.com/new.jpg']);
+        $empty->update(['image_path' => 'categories/new.jpg']);
+
+        $this->get(route('admin.categories.without-images'))
+            ->assertOk()
+            ->assertDontSee($missing->name)
+            ->assertSee('All categories have images.');
+    }
+
+    public function test_categories_without_images_report_paginates(): void
+    {
+        foreach (range(1, 13) as $number) {
+            Category::query()->create([
+                'name' => sprintf('Image missing %02d', $number),
+                'slug' => "image-missing-{$number}",
+            ]);
+        }
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.categories.without-images'))
+            ->assertOk()
+            ->assertSee('Image missing 01')
+            ->assertDontSee('Image missing 13');
+
+        $this->get(route('admin.categories.without-images', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('Image missing 13')
+            ->assertDontSee('Image missing 01');
+    }
+
     public function test_admin_can_sign_in_and_sign_out(): void
     {
         $admin = $this->makeAdmin(['email' => 'admin@example.com', 'password' => 'secure-password']);

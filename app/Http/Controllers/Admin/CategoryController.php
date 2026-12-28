@@ -21,6 +21,19 @@ class CategoryController extends Controller
         ]);
     }
 
+    public function withoutImages(): View
+    {
+        $categories = Category::query()
+            ->where(fn ($query) => $query->whereNull('image_path')->orWhere('image_path', ''))
+            ->where(fn ($query) => $query->whereNull('image_url')->orWhere('image_url', ''))
+            ->withCount('products')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->paginate(12);
+
+        return view('admin.categories.without-images', compact('categories'));
+    }
+
     public function create(): View
     {
         return view('admin.categories.create', [
