@@ -351,11 +351,35 @@ class AdminTest extends TestCase
         $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
         $product->update(['name' => 'HP & <Pro> + Test']);
 
+        $prompt = <<<'PROMPT'
+        Generate exactly four separate, high-resolution product images for: HP & <Pro> + Test.
+
+        First, research the exact product model and use available reference images to ensure visual accuracy.
+
+        Generate the following four images:
+
+        1. Front-view product image.
+        2. Side-view product image.
+        3. Rear-view product image.
+        4. Angled 45-degree product image.
+        Requirements:
+
+        - Generate four individual images, not a collage.
+        - Use a pure white background.
+        - Maintain consistent product design, colour, branding and proportions.
+        - Use professional e-commerce studio lighting.
+        - Use a square 1:1 aspect ratio.
+        - No watermarks, promotional text or additional accessories.
+        - Do not invent unverified product features.
+        - Start image generation immediately without asking questions.
+        - Identify the images as AI-generated and disclose any uncertainty about the product's appearance.
+        PROMPT;
+
         $this->actingAs($this->makeAdmin())
             ->get(route('admin.products.edit', $product))
             ->assertOk()
             ->assertSeeInOrder([
-                'https://chatgpt.com/?q=Find%204%20product%20images%20for%3A%20HP%20%26%20%3CPro%3E%20%2B%20Test',
+                'https://chatgpt.com/?q='.rawurlencode($prompt),
                 'Search with ChatGPT',
                 'Product name',
             ], false)

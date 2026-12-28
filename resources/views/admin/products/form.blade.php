@@ -6,9 +6,34 @@
     @if ($product->exists) @method('PUT') @endif
     <div class="admin-form-grid">
         @if ($product->exists)
+            @php
+                $imagePrompt = <<<PROMPT
+                Generate exactly four separate, high-resolution product images for: {$product->name}.
+
+                First, research the exact product model and use available reference images to ensure visual accuracy.
+
+                Generate the following four images:
+
+                1. Front-view product image.
+                2. Side-view product image.
+                3. Rear-view product image.
+                4. Angled 45-degree product image.
+                Requirements:
+
+                - Generate four individual images, not a collage.
+                - Use a pure white background.
+                - Maintain consistent product design, colour, branding and proportions.
+                - Use professional e-commerce studio lighting.
+                - Use a square 1:1 aspect ratio.
+                - No watermarks, promotional text or additional accessories.
+                - Do not invent unverified product features.
+                - Start image generation immediately without asking questions.
+                - Identify the images as AI-generated and disclose any uncertainty about the product's appearance.
+                PROMPT;
+            @endphp
             <div class="admin-field--wide flex flex-wrap gap-2">
                 <a class="admin-button admin-button--light" href="https://www.pinterest.com/search/pins/?q={{ rawurlencode($product->name) }}" target="_blank" rel="noopener noreferrer" aria-label="Find images of {{ $product->name }} on Pinterest (opens in a new tab)">Find images on Pinterest ↗</a>
-                <a class="admin-button admin-button--light" href="https://chatgpt.com/?q={{ rawurlencode('Find 4 product images for: '.$product->name) }}" target="_blank" rel="noopener noreferrer" aria-label="Find 4 images of {{ $product->name }} with ChatGPT (opens in a new tab)">Search with ChatGPT ↗</a>
+                <a class="admin-button admin-button--light" href="https://chatgpt.com/?q={{ rawurlencode($imagePrompt) }}" target="_blank" rel="noopener noreferrer" aria-label="Generate 4 images of {{ $product->name }} with ChatGPT (opens in a new tab)">Search with ChatGPT ↗</a>
             </div>
         @endif
         <label class="admin-field admin-field--wide">Product name <span>*</span><input name="name" value="{{ old('name', $product->name) }}" maxlength="255" required>@error('name')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
