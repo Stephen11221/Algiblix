@@ -20,6 +20,13 @@
     </div>
 
     <section class="admin-panel">
+        <div class="admin-toolbar admin-toolbar--catalog-actions">
+            <form method="POST" action="{{ route('admin.products.destroy-incomplete') }}" data-confirm="Permanently delete all incomplete products, including hidden products and products outside the current search and page? This cannot be undone.">
+                @csrf
+                @method('DELETE')
+                <button class="admin-button admin-button--danger" type="submit">Delete all incomplete products</button>
+            </form>
+        </div>
         <form class="admin-toolbar" method="GET" action="{{ route('admin.products.incomplete') }}">
             <label class="admin-search">
                 <span aria-hidden="true">⌕</span>

@@ -190,6 +190,67 @@ class ProductCompletenessTest extends TestCase
         $this->get($report)->assertOk()->assertDontSee($delete);
     }
 
+    public function test_deleting_all_incomplete_products_requires_admin_access(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $url = route('admin.products.destroy-incomplete');
+
+        $this->delete($url)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->delete($url)->assertForbidden();
+
+        $this->assertModelExists($product);
+    }
+
+    public function test_admin_can_delete_all_incomplete_products_without_deleting_complete_products_or_shared_images(): void
+    {
+        $disk = Storage::fake('public');
+        $incomplete = Product::query()->create($this->productData() + [
+            'image_path' => 'products/shared.jpg',
+            'gallery_image_paths' => ['products/incomplete.jpg'],
+        ]);
+        $categoryId = $incomplete->category_id;
+        $complete = Product::query()->create([
+            'category_id' => $categoryId,
+            'name' => 'Complete product',
+            'price' => 100,
+            'stock_quantity' => 1,
+            'specifications' => str_repeat('USB-C ', 150),
+            'description' => str_repeat('Reliable ', 280),
+            'image_path' => 'products/shared.jpg',
+            'gallery_image_paths' => ['products/second.jpg', 'products/third.jpg'],
+        ]);
+        foreach (['products/shared.jpg', 'products/incomplete.jpg', 'products/second.jpg', 'products/third.jpg'] as $path) {
+            $disk->put($path, 'image');
+        }
+        foreach (range(1, 13) as $number) {
+            Product::query()->create([
+                'category_id' => $categoryId,
+                'name' => "Other incomplete product {$number}",
+                'price' => 100,
+                'stock_quantity' => 1,
+                'is_active' => false,
+            ]);
+        }
+
+        $url = route('admin.products.destroy-incomplete');
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.products.incomplete', ['search' => 'being reviewed']))
+            ->assertOk()
+            ->assertSee('action="'.$url.'"', false)
+            ->assertSee('Delete all incomplete products')
+            ->assertSee('outside the current search and page');
+
+        $this->delete($url)
+            ->assertRedirect(route('admin.products.incomplete'))
+            ->assertSessionHas('success', '14 incomplete products were deleted.');
+
+        $this->assertModelMissing($incomplete);
+        $this->assertModelExists($complete);
+        $this->assertDatabaseCount('products', 1);
+        $disk->assertMissing('products/incomplete.jpg');
+        $disk->assertExists(['products/shared.jpg', 'products/second.jpg', 'products/third.jpg']);
+    }
+
     private function productData(): array
     {
         $category = Category::query()->create(['name' => 'Audit category', 'slug' => 'audit-category']);

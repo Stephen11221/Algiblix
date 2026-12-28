@@ -115,6 +115,46 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('success', 'All products were deleted.');
     }
 
+    public function destroyIncomplete(): RedirectResponse
+    {
+        [$deletedCount, $imagePaths] = DB::transaction(function (): array {
+            $deletedCount = 0;
+            $deletedPaths = [];
+            $retainedPaths = [];
+
+            foreach (Product::query()->lockForUpdate()->get() as $product) {
+                $paths = array_filter([$product->image_path, ...($product->gallery_image_paths ?? [])]);
+
+                if (! \in_array(false, array_column($product->contentChecks(), 'passed'), true)) {
+                    foreach ($paths as $path) {
+                        $retainedPaths[$path] = true;
+                    }
+
+                    continue;
+                }
+
+                foreach ($paths as $path) {
+                    $deletedPaths[$path] = true;
+                }
+                $product->delete();
+                $deletedCount++;
+            }
+
+            return [$deletedCount, array_keys(array_diff_key($deletedPaths, $retainedPaths))];
+        });
+
+        if ($imagePaths !== [] && ! Storage::disk('public')->delete($imagePaths)) {
+            return redirect()->route('admin.products.incomplete')
+                ->with('error', 'Incomplete products were deleted, but some product images could not be removed.');
+        }
+
+        $message = $deletedCount === 0
+            ? 'No incomplete products were found.'
+            : $deletedCount.' incomplete '.($deletedCount === 1 ? 'product was' : 'products were').' deleted.';
+
+        return redirect()->route('admin.products.incomplete')->with('success', $message);
+    }
+
     private function saveProduct(array $data, ?int $productId = null): Product
     {
         $newPaths = [];
