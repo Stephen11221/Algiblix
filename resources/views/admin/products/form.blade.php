@@ -8,23 +8,36 @@
         @if ($product->exists)
             @php
                 $imagePrompt = <<<PROMPT
-                Generate exactly four separate, high-resolution product image files for: {$product->name}.
+                Generate exactly **four separate, high-resolution product images** of the {$product->name}.
 
-                First, research the exact product model and find reliable manufacturer or retailer reference images. Use the same verified product reference in each generation operation.
+                First, research the exact product model and use reliable manufacturer or retailer reference images to ensure visual accuracy.
 
-                Generate four independent, individually downloadable images, one at a time, using a separate image-generation operation for each:
-                1. Front view.
-                2. Rear view.
-                3. Side view.
-                4. 45-degree angled view.
+                Generate four independent images, one at a time:
 
-                Each image must show one complete product from one angle, centred with sufficient white space. Never combine views into a collage, grid, contact sheet or composite.
-                Use a pure white background (#FFFFFF), professional e-commerce studio lighting and a square 1:1 aspect ratio. Prefer 2048 x 2048 pixels or higher where supported.
-                Maintain the same verified design, colour, branding, materials, proportions, button placement and physical features across all images. Do not invent unverified features.
-                Do not include watermarks, promotional text, packaging or additional accessories.
-                Start immediately without asking questions and continue after the first image until all four are generated.
-                If four independent images cannot be generated, explicitly state the limitation instead of combining them.
-                Outside the images, identify them as AI-generated, cite the reference source and disclose any uncertainty about the product's appearance.
+                1. **Image 1:** Front view.
+                2. **Image 2:** Back view.
+                3. **Image 3:** Side view.
+                4. **Image 4:** Angled 45-degree view.
+                **Mandatory requirements:**
+
+                - Generate four separate, individually downloadable image files.
+                - Each image must show only one complete product from one viewing angle.
+                - Never combine multiple views into a collage, grid, contact sheet or composite.
+                - Use a pure white background (#FFFFFF).
+                - Use a square 1:1 aspect ratio.
+                - Use high-resolution output, preferably 2048 × 2048 pixels or higher, where supported.
+                - Use professional e-commerce studio lighting.
+                - Maintain identical product design, colour, branding, materials and proportions across all four images.
+                - Preserve verified button placement and physical features.
+                - Do not invent unverified product features.
+                - Do not include watermarks, promotional text, packaging or additional accessories.
+                - Keep the product centred and fully visible with sufficient white space.
+                - Generate each image independently using a separate image-generation operation.
+                - Do not stop after generating the first image. Continue until all four images are generated.
+                - If four independent images cannot be generated, explicitly state the limitation instead of combining them.
+                Start researching and generating immediately without asking questions.
+
+                Identify the images as AI-generated outside the images themselves and disclose any uncertainty regarding the product's actual appearance.
                 PROMPT;
             @endphp
             <div class="admin-field--wide flex flex-wrap gap-2">
