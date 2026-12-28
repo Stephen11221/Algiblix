@@ -5,6 +5,9 @@
     @csrf
     @if ($product->exists) @method('PUT') @endif
     <div class="admin-form-grid">
+        @if ($product->exists)
+            <div class="admin-field--wide"><a class="admin-button admin-button--light" href="https://www.pinterest.com/search/pins/?q={{ rawurlencode($product->name) }}" target="_blank" rel="noopener noreferrer" aria-label="Find images of {{ $product->name }} on Pinterest (opens in a new tab)">Find images on Pinterest ↗</a></div>
+        @endif
         <label class="admin-field admin-field--wide">Product name <span>*</span><input name="name" value="{{ old('name', $product->name) }}" maxlength="255" required>@error('name')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <label class="admin-field">Category <span>*</span><select name="category_id" required><option value="">Choose a category</option>@foreach ($categories as $category)<option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->name }}</option>@endforeach</select>@error('category_id')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <label class="admin-field">Price (KSh) <span>*</span><input name="price" type="number" min="0" step="1" value="{{ old('price', $product->price) }}" required>@error('price')<small class="admin-field-error">{{ $message }}</small>@enderror</label>

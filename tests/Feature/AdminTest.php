@@ -114,6 +114,26 @@ class AdminTest extends TestCase
         $this->assertDatabaseMissing('products', ['id' => $product->id]);
     }
 
+    public function test_product_edit_page_links_to_pinterest_search_above_the_name_field(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $product->update(['name' => 'HP & <Pro> + Test']);
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.edit', $product))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'https://www.pinterest.com/search/pins/?q=HP%20%26%20%3CPro%3E%20%2B%20Test',
+                'Find images on Pinterest',
+                'Product name',
+            ], false)
+            ->assertDontSee('HP & <Pro> + Test', false);
+
+        $this->get(route('admin.products.create'))
+            ->assertOk()
+            ->assertDontSee('Find images on Pinterest');
+    }
+
     public function test_admin_can_delete_all_products_and_their_uploaded_images(): void
     {
         $disk = Storage::fake('public');

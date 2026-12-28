@@ -45,7 +45,6 @@ img { display: block; max-width: 100%; }
 .button { display: inline-flex; min-height: 45px; align-items: center; justify-content: center; gap: 14px; padding: 10px 16px; border: 1px solid transparent; border-radius: 9px; font-size: 14px; font-weight: 700; text-align: center; transition: background .2s, border-color .2s; }
 .button--outline { border-color: var(--line); background: var(--white); }
 .button--outline:hover { border-color: #9e7205; background: #fff8e0; }
-.product-image-search { min-height: 36px; align-self: flex-start; padding: 7px 10px; font-size: 12px; }
 .button--dark { background: var(--ink); color: var(--white); }
 .button--dark:hover { background: #33394c; }
 .button--amber { background: var(--amber); color: var(--ink); }
