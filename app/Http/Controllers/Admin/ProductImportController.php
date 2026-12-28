@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -179,8 +180,11 @@ class ProductImportController extends Controller
         }
 
         $categories = Category::query()
-            ->get(['id', 'name'])
+            ->get(['id', 'name', 'slug'])
             ->keyBy(fn (Category $category): string => mb_strtolower($category->name));
+        $categorySlugs = $categories->pluck('id', 'slug');
+        $newCategories = [];
+        $newCategorySlugs = [];
         $nameKeys = array_values(array_unique(array_map(
             fn (array $row): string => mb_strtolower($row['values']['name']),
             array_filter($rows, fn (array $row): bool => isset($row['values'])),
@@ -224,24 +228,46 @@ class ProductImportController extends Controller
             }
 
             $input = ['name' => $name];
+            $categoryKey = null;
 
             foreach (self::OPTIONAL_HEADERS as $header) {
                 if (! in_array($header, $headers, true) || $values[$header] === '') {
                     continue;
                 }
 
-                $input[$header === 'category' ? 'category_id' : $header] = match (true) {
-                    $header === 'category' => $categories->get(mb_strtolower($values[$header]))?->id
-                        ?? null,
+                if ($header === 'category') {
+                    $categoryName = $values[$header];
+                    $categoryKey = mb_strtolower($categoryName);
+
+                    if (! $categories->has($categoryKey) && ! isset($newCategories[$categoryKey])) {
+                        $categoryValidator = Validator::make(['name' => $categoryName], [
+                            'name' => ['required', 'string', 'max:255'],
+                        ]);
+                        $slug = Str::slug($categoryName);
+
+                        if ($categoryValidator->fails() || $slug === '' || mb_strlen($slug) > 255) {
+                            $rowErrors[] = "Row {$row['line']}: category '{$categoryName}' must have a valid name and URL slug.";
+
+                            continue 2;
+                        }
+
+                        if ($categorySlugs->has($slug) || isset($newCategorySlugs[$slug])) {
+                            $rowErrors[] = "Row {$row['line']}: category '{$categoryName}' generates a URL slug already in use.";
+
+                            continue 2;
+                        }
+
+                        $newCategories[$categoryKey] = ['name' => $categoryName, 'slug' => $slug];
+                        $newCategorySlugs[$slug] = true;
+                    }
+
+                    continue;
+                }
+
+                $input[$header] = match (true) {
                     in_array($header, ['is_active', 'is_featured', 'is_new'], true) => $this->parseBoolean($values[$header]),
                     default => $values[$header],
                 };
-
-                if ($header === 'category' && $input['category_id'] === null) {
-                    $rowErrors[] = "Row {$row['line']}: category '{$values['category']}' does not match an existing category.";
-
-                    continue 2;
-                }
             }
 
             $comparisonPrice = $input['price'] ?? $existingProduct?->price;
@@ -251,7 +277,6 @@ class ProductImportController extends Controller
 
             $validator = Validator::make($input, [
                 'name' => ['required', 'string', 'max:255'],
-                'category_id' => ['sometimes', 'integer'],
                 'price' => ['sometimes', 'integer', 'min:0', 'max:4294967295'],
                 'compare_at_price' => ['sometimes', 'integer', $compareAtPriceRule, 'max:4294967295'],
                 'description' => ['sometimes', 'string', 'max:2000'],
@@ -273,6 +298,7 @@ class ProductImportController extends Controller
 
             $productsToImport[] = [
                 'name_key' => $nameKey,
+                'category_key' => $categoryKey,
                 'attributes' => $validator->validated(),
             ];
         }
@@ -284,12 +310,25 @@ class ProductImportController extends Controller
         $created = 0;
         $updated = 0;
 
-        DB::transaction(function () use ($productsToImport, $existingProducts, &$created, &$updated): void {
+        DB::transaction(function () use ($productsToImport, $existingProducts, $categories, $newCategories, &$created, &$updated): void {
+            foreach ($newCategories as $key => $categoryData) {
+                $categories->put($key, Category::query()->create([
+                    ...$categoryData,
+                    'is_active' => true,
+                    'sort_order' => 0,
+                ]));
+            }
+
             foreach ($productsToImport as $productData) {
                 $product = $existingProducts->get($productData['name_key']);
+                $attributes = $productData['attributes'];
+
+                if ($productData['category_key'] !== null) {
+                    $attributes['category_id'] = $categories->get($productData['category_key'])->id;
+                }
 
                 if ($product !== null) {
-                    $product->update($productData['attributes']);
+                    $product->update($attributes);
                     $updated++;
 
                     continue;
@@ -302,7 +341,7 @@ class ProductImportController extends Controller
                     'is_active' => true,
                     'is_featured' => false,
                     'is_new' => false,
-                    ...$productData['attributes'],
+                    ...$attributes,
                 ]);
                 $created++;
             }

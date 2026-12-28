@@ -31,7 +31,7 @@
                 <strong>Columns</strong>
                 <small class="admin-field-hint">name is required. New products also require category, price, and stock_quantity.</small>
                 <small class="admin-field-hint">Update fields: category, price, stock_quantity, description, specifications, compare_at_price, badge, is_active, is_featured, is_new</small>
-                <small class="admin-field-hint">Use category names already in your store. Prices and stock must be whole numbers without currency symbols or thousands separators. Boolean values can be 1/0, true/false, yes/no, or on/off.</small>
+                <small class="admin-field-hint">New category names are created automatically. Prices and stock must be whole numbers without currency symbols or thousands separators. Boolean values can be 1/0, true/false, yes/no, or on/off.</small>
                 <small class="admin-field-hint">The whole file is rejected if any row is invalid.</small>
             </div>
             <div class="admin-field admin-field--wide">

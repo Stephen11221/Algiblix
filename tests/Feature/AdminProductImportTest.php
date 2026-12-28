@@ -164,6 +164,101 @@ class AdminProductImportTest extends TestCase
         ]);
     }
 
+    public function test_product_import_creates_missing_categories_and_reuses_them_case_insensitively(): void
+    {
+        $this->actingAs($this->makeAdmin())
+            ->post(route('admin.products.import.store'), [
+                'file' => UploadedFile::fake()->createWithContent(
+                    'products.csv',
+                    "name,category,price,stock_quantity\n".
+                    "New Gadget,New Gadgets,4500,12\n".
+                    "Another Gadget,NEW GADGETS,5000,2\n".
+                    "HP EliteBook 840 G11,new gadgets,160000,15\n".
+                    "Existing Category Product,lAPTOPS,6000,3\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHas('success', 'Product import complete: 3 created, 1 updated.');
+
+        $category = Category::query()->where('name', 'New Gadgets')->firstOrFail();
+        $this->assertSame('new-gadgets', $category->slug);
+        $this->assertTrue($category->is_active);
+        $this->assertSame(1, Category::query()->whereRaw('LOWER(name) = ?', ['new gadgets'])->count());
+        foreach (['New Gadget', 'Another Gadget', 'HP EliteBook 840 G11'] as $name) {
+            $this->assertDatabaseHas('products', ['name' => $name, 'category_id' => $category->id]);
+        }
+        $this->assertDatabaseHas('products', [
+            'name' => 'Existing Category Product',
+            'category_id' => Category::query()->where('name', 'Laptops')->firstOrFail()->id,
+        ]);
+    }
+
+    public function test_invalid_product_import_does_not_create_new_categories(): void
+    {
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.import'))
+            ->post(route('admin.products.import.store'), [
+                'file' => UploadedFile::fake()->createWithContent(
+                    'products.csv',
+                    "name,category,price,stock_quantity\n".
+                    "New Gadget,New Gadgets,4500,12\n".
+                    "Invalid Gadget,New Gadgets,not-a-price,2\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.products.import'))
+            ->assertSessionHasErrors('file');
+
+        $this->assertDatabaseMissing('categories', ['name' => 'New Gadgets']);
+        $this->assertDatabaseMissing('products', ['name' => 'New Gadget']);
+    }
+
+    public function test_product_import_rejects_new_categories_with_conflicting_slugs(): void
+    {
+        Category::query()->create(['name' => 'Home Office', 'slug' => 'home-office']);
+
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.import'))
+            ->post(route('admin.products.import.store'), [
+                'file' => UploadedFile::fake()->createWithContent(
+                    'products.csv',
+                    "name,category,price,stock_quantity\n".
+                    "Desk,Home-Office,4500,12\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.products.import'))
+            ->assertSessionHasErrors([
+                'file' => "Row 2: category 'Home-Office' generates a URL slug already in use.",
+            ]);
+
+        $this->assertDatabaseMissing('categories', ['name' => 'Home-Office']);
+        $this->assertDatabaseMissing('products', ['name' => 'Desk']);
+    }
+
+    public function test_product_import_rejects_invalid_or_duplicate_new_category_slugs(): void
+    {
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.import'))
+            ->post(route('admin.products.import.store'), [
+                'file' => UploadedFile::fake()->createWithContent(
+                    'products.csv',
+                    "name,category,price,stock_quantity\n".
+                    "Gadget A,Home Lab,4500,12\n".
+                    "Gadget B,Home-Lab,5000,2\n".
+                    "Gadget C,!!!,5000,2\n",
+                ),
+            ])
+            ->assertRedirect(route('admin.products.import'))
+            ->assertSessionHasErrors([
+                'file' => "Row 3: category 'Home-Lab' generates a URL slug already in use.",
+            ])
+            ->assertSessionHasErrors([
+                'file' => "Row 4: category '!!!' must have a valid name and URL slug.",
+            ]);
+
+        $this->assertDatabaseMissing('categories', ['name' => 'Home Lab']);
+        $this->assertDatabaseMissing('products', ['name' => 'Gadget A']);
+    }
+
     public function test_new_products_require_category_price_and_stock_quantity(): void
     {
         $this->actingAs($this->makeAdmin())
