@@ -11,10 +11,12 @@
             <h1>Possible duplicate categories</h1>
             <p>Review similar names before making changes. No categories are merged automatically. Suggestions favor images, then product counts.</p>
         </div>
-        <a class="admin-button admin-button--light" href="{{ route('admin.categories.index') }}">All categories</a>
+        <div class="admin-page-heading__actions">
+            <a class="admin-button admin-button--light" href="{{ route('admin.categories.duplicates') }}">Refresh results</a>
+            <a class="admin-button admin-button--light" href="{{ route('admin.categories.index') }}">All categories</a>
+        </div>
     </div>
-    <p class="admin-alert admin-alert--error" role="alert" data-duplicate-error hidden>Could not refresh duplicate categories. Check your connection or sign in again.</p>
-    <section class="admin-panel" data-duplicate-results data-refresh-url="{{ route('admin.categories.duplicates', ['results' => 1]) }}">
+    <section class="admin-panel">
         @include('admin.categories.duplicate-results', ['matches' => $matches])
     </section>
 @endsection

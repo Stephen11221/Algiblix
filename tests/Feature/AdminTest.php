@@ -74,6 +74,8 @@ class AdminTest extends TestCase
         $this->get(route('admin.categories.duplicates'))
             ->assertOk()
             ->assertSee('No categories are merged automatically.')
+            ->assertSee('Refresh results')
+            ->assertDontSee('data-refresh-url', false)
             ->assertSee('Computer Accessoriis')
             ->assertSee('Accessories')
             ->assertSee('Storage')
@@ -366,6 +368,80 @@ class AdminTest extends TestCase
         $this->get(route('admin.products.create'))
             ->assertOk()
             ->assertDontSee('Search with ChatGPT');
+    }
+
+    public function test_updating_the_image_prompt_requires_admin_access(): void
+    {
+        $url = route('admin.products.image-prompt.update');
+        $data = ['image_prompt' => 'Find images for {product_name}'];
+
+        $this->put($url, $data)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->put($url, $data)->assertForbidden();
+        $this->assertDatabaseCount('settings', 0);
+    }
+
+    public function test_admin_can_save_a_shared_image_prompt_for_all_products(): void
+    {
+        $first = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $second = Product::query()->where('id', '!=', $first->id)->firstOrFail();
+        $first->update(['name' => 'Mouse & One']);
+        $second->update(['name' => 'Mouse Two']);
+        $url = route('admin.products.image-prompt.update');
+
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.edit', $first))
+            ->put($url, ['image_prompt' => 'Find {product_name}'])
+            ->assertRedirect(route('admin.products.edit', $first));
+
+        $prompt = 'Create <script>alert(1)</script> for {product_name}';
+        $this->from(route('admin.products.edit', $first))
+            ->put($url, ['image_prompt' => $prompt])
+            ->assertRedirect(route('admin.products.edit', $first))
+            ->assertSessionHas('success', 'The image prompt was saved for all products.');
+
+        $this->assertDatabaseCount('settings', 1);
+        $this->assertDatabaseHas('settings', ['key' => 'product_image_prompt', 'value' => $prompt]);
+
+        $this->get(route('admin.products.edit', $first))
+            ->assertOk()
+            ->assertSee('Create &lt;script&gt;alert(1)&lt;/script&gt; for {product_name}', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('https://chatgpt.com/?q=Create%20%3Cscript%3Ealert%281%29%3C%2Fscript%3E%20for%20Mouse%20%26%20One', false);
+
+        $this->get(route('admin.products.edit', $second))
+            ->assertOk()
+            ->assertSee('https://chatgpt.com/?q=Create%20%3Cscript%3Ealert%281%29%3C%2Fscript%3E%20for%20Mouse%20Two', false);
+    }
+
+    public function test_image_prompt_requires_a_product_name_placeholder(): void
+    {
+        $product = Product::query()->firstOrFail();
+        $url = route('admin.products.image-prompt.update');
+
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.products.edit', $product))
+            ->put($url, ['image_prompt' => 'Find product images'])
+            ->assertRedirect(route('admin.products.edit', $product))
+            ->assertSessionHasErrorsIn('imagePrompt', ['image_prompt' => 'The prompt must contain {product_name}.']);
+
+        $this->get(route('admin.products.edit', $product))
+            ->assertSee('The prompt must contain {product_name}.');
+
+        $this->assertDatabaseCount('settings', 0);
+    }
+
+    public function test_image_prompt_rejects_empty_and_overlong_values(): void
+    {
+        $product = Product::query()->firstOrFail();
+        $this->actingAs($this->makeAdmin());
+
+        foreach (['', str_repeat('a', 4001).'{product_name}'] as $prompt) {
+            $this->from(route('admin.products.edit', $product))
+                ->put(route('admin.products.image-prompt.update'), ['image_prompt' => $prompt])
+                ->assertSessionHasErrorsIn('imagePrompt', ['image_prompt']);
+        }
+
+        $this->assertDatabaseCount('settings', 0);
     }
 
     public function test_admin_can_delete_all_products_and_their_uploaded_images(): void

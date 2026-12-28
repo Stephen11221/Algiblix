@@ -35,6 +35,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
         Route::get('/products/import', [ProductImportController::class, 'create'])->name('products.import');
         Route::post('/products/import', [ProductImportController::class, 'store'])->name('products.import.store');
+        Route::put('/products/image-prompt', [ProductController::class, 'updateImagePrompt'])->name('products.image-prompt.update');
         Route::get('/catalog-import', [CatalogImportController::class, 'create'])->name('catalog-import');
         Route::post('/catalog-import', [CatalogImportController::class, 'store'])->name('catalog-import.store');
         Route::get('/catalog-import/image-template', [CatalogImportController::class, 'template'])->name('catalog-import.image-template');

@@ -18,6 +18,8 @@ use Throwable;
 
 class ProductController extends Controller
 {
+    private const DEFAULT_IMAGE_PROMPT = 'Find 4 product images for: {product_name}';
+
     private const MAX_IMAGE_DIMENSION = 6000;
 
     private const MAX_IMAGE_SIZE_KILOBYTES = 20480;
@@ -60,7 +62,25 @@ class ProductController extends Controller
         return view('admin.products.edit', [
             'product' => $product,
             'categories' => Category::query()->orderBy('name')->get(),
+            'imagePrompt' => DB::table('settings')->where('key', 'product_image_prompt')->value('value') ?? self::DEFAULT_IMAGE_PROMPT,
         ]);
+    }
+
+    public function updateImagePrompt(Request $request): RedirectResponse
+    {
+        $data = $request->validateWithBag('imagePrompt', [
+            'image_prompt' => ['required', 'string', 'max:4000', 'regex:/\{product_name\}/'],
+        ], [
+            'image_prompt.regex' => 'The prompt must contain {product_name}.',
+        ]);
+
+        DB::table('settings')->upsert(
+            [['key' => 'product_image_prompt', 'value' => $data['image_prompt']]],
+            ['key'],
+            ['value'],
+        );
+
+        return back()->with('success', 'The image prompt was saved for all products.');
     }
 
     public function update(Request $request, Product $product): RedirectResponse
