@@ -120,6 +120,46 @@ class ProductCompletenessTest extends TestCase
             ->assertSeeText('13 incomplete products in this category.');
     }
 
+    public function test_single_product_edit_returns_to_the_selected_incomplete_category_and_search(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $otherCategory = Category::query()->create(['name' => 'Destination', 'slug' => 'destination']);
+        $filters = ['category_id' => $product->category_id, 'search' => 'reviewed'];
+        $returnParameters = ['return_to' => 'incomplete', 'return_category_id' => $product->category_id, 'return_search' => 'reviewed'];
+        $reportUrl = route('admin.products.incomplete', $filters);
+        $editUrl = route('admin.products.edit', ['product' => $product] + $returnParameters);
+        $updateUrl = route('admin.products.update', ['product' => $product] + $returnParameters);
+        $data = $product->only('name', 'price', 'category_id', 'stock_quantity', 'is_active');
+
+        $report = $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get($reportUrl)
+            ->assertOk();
+        $this->assertSame(2, substr_count($report->getContent(), e($editUrl)));
+
+        $this->get($editUrl)->assertOk()
+            ->assertSee('action="'.e($updateUrl).'"', false)
+            ->assertSee('href="'.e($reportUrl).'"', false);
+
+        $this->from($editUrl)->put($updateUrl, [...$data, 'name' => ''])
+            ->assertRedirect($editUrl)
+            ->assertSessionHasErrors('name');
+
+        $this->put($updateUrl, [...$data, 'name' => 'Updated product', 'category_id' => $otherCategory->id])
+            ->assertRedirect($reportUrl)
+            ->assertSessionHas('success', 'Updated product was updated.');
+        $this->assertSame($otherCategory->id, $product->refresh()->category_id);
+    }
+
+    public function test_single_product_edit_from_the_unfiltered_incomplete_report_returns_to_that_report(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $updateUrl = route('admin.products.update', ['product' => $product, 'return_to' => 'incomplete']);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->put($updateUrl, $product->only('name', 'price', 'category_id', 'stock_quantity', 'is_active'))
+            ->assertRedirect(route('admin.products.incomplete'));
+    }
+
     public function test_bulk_editor_and_save_require_admin_access(): void
     {
         $product = Product::query()->create($this->productData());

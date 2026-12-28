@@ -53,12 +53,13 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('success', "{$product->name} was added.");
     }
 
-    public function edit(Product $product): View
+    public function edit(Request $request, Product $product): View
     {
         return view('admin.products.edit', [
             'product' => $product,
             'categories' => Category::query()->orderBy('name')->get(),
             'imagePrompt' => DB::table('settings')->where('key', 'product_image_prompt')->value('value') ?? self::DEFAULT_IMAGE_PROMPT,
+            'returnFilters' => $this->incompleteReturnFilters($request),
         ]);
     }
 
@@ -81,9 +82,31 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product): RedirectResponse
     {
+        $returnFilters = $this->incompleteReturnFilters($request);
         $product = $this->saveProduct($this->validatedData($request, $product), $product->id);
 
+        if ($returnFilters !== null) {
+            return redirect()->route('admin.products.incomplete', $returnFilters)->with('success', "{$product->name} was updated.");
+        }
+
         return redirect()->route('admin.products.index')->with('success', "{$product->name} was updated.");
+    }
+
+    private function incompleteReturnFilters(Request $request): ?array
+    {
+        if ($request->query('return_to') !== 'incomplete') {
+            return null;
+        }
+
+        $data = $request->validate([
+            'return_category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')],
+            'return_search' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        return array_filter([
+            'category_id' => $data['return_category_id'] ?? null,
+            'search' => $data['return_search'] ?? null,
+        ], fn ($value) => $value !== null && $value !== '');
     }
 
     public function destroy(Request $request, Product $product): RedirectResponse

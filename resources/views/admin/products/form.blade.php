@@ -1,7 +1,9 @@
 @if ($errors->any())
     <div class="admin-alert admin-alert--error" role="alert">Please check the highlighted fields and try again.</div>
 @endif
-<form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}">
+@php($returnFilters = $returnFilters ?? null)
+@php($returnParameters = $returnFilters === null ? [] : ['return_to' => 'incomplete', 'return_category_id' => $returnFilters['category_id'] ?? null, 'return_search' => $returnFilters['search'] ?? null])
+<form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ $product->exists ? route('admin.products.update', ['product' => $product] + $returnParameters) : route('admin.products.store') }}">
     @csrf
     @if ($product->exists) @method('PUT') @endif
     <div class="admin-form-grid">
@@ -70,5 +72,5 @@
         <label class="admin-check"><input name="is_featured" type="checkbox" value="1" @checked(old('is_featured', $product->is_featured ?? false))><span><strong>Featured pick</strong><small>Show it in Promoted products on the homepage.</small></span></label>
         <label class="admin-check"><input name="is_new" type="checkbox" value="1" @checked(old('is_new', $product->is_new ?? false))><span><strong>New arrival</strong><small>Show it in the new arrivals row.</small></span></label>
     </div>
-    <div class="admin-form-actions"><a class="admin-button admin-button--light" href="{{ route('admin.products.index') }}">Cancel</a><button class="admin-button admin-button--dark" type="submit">{{ $product->exists ? 'Save changes' : 'Add product' }} <span>→</span></button></div>
+    <div class="admin-form-actions"><a class="admin-button admin-button--light" href="{{ $returnFilters === null ? route('admin.products.index') : route('admin.products.incomplete', $returnFilters) }}">Cancel</a><button class="admin-button admin-button--dark" type="submit">{{ $product->exists ? 'Save changes' : 'Add product' }} <span>→</span></button></div>
 </form>

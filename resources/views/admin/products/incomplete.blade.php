@@ -72,8 +72,9 @@
                     <tbody>
                         @foreach ($products as $row)
                             @php($product = $row['product'])
+                            @php($editUrl = route('admin.products.edit', ['product' => $product, 'return_to' => 'incomplete', 'return_category_id' => $categoryId, 'return_search' => $search]))
                             <tr>
-                                <td><a class="admin-product-name" href="{{ route('admin.products.edit', $product) }}">{{ $product->name }}</a></td>
+                                <td><a class="admin-product-name" href="{{ $editUrl }}">{{ $product->name }}</a></td>
                                 <td>{{ $product->category->name }}</td>
                                 @foreach ($row['checks'] as $field => $check)
                                     <td>
@@ -84,7 +85,7 @@
                                 @endforeach
                                 <td>
                                     <div class="admin-row-actions">
-                                        <a href="{{ route('admin.products.edit', $product) }}">Edit product</a>
+                                        <a href="{{ $editUrl }}">Edit product</a>
                                         <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete {{ $product->name }}? This can’t be undone.">
                                             @csrf
                                             @method('DELETE')
