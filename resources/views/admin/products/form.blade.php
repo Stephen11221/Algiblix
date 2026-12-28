@@ -6,43 +6,9 @@
     @if ($product->exists) @method('PUT') @endif
     <div class="admin-form-grid">
         @if ($product->exists)
-            @php
-                $imagePrompt = <<<PROMPT
-                Generate exactly **four separate, high-resolution product images** of the {$product->name}.
-
-                First, research the exact product model and use reliable manufacturer or retailer reference images to ensure visual accuracy.
-
-                Generate four independent images, one at a time:
-
-                1. **Image 1:** Front view.
-                2. **Image 2:** Back view.
-                3. **Image 3:** Side view.
-                4. **Image 4:** Angled 45-degree view.
-                **Mandatory requirements:**
-
-                - Generate four separate, individually downloadable image files.
-                - Each image must show only one complete product from one viewing angle.
-                - Never combine multiple views into a collage, grid, contact sheet or composite.
-                - Use a pure white background (#FFFFFF).
-                - Use a square 1:1 aspect ratio.
-                - Use high-resolution output, preferably 2048 × 2048 pixels or higher, where supported.
-                - Use professional e-commerce studio lighting.
-                - Maintain identical product design, colour, branding, materials and proportions across all four images.
-                - Preserve verified button placement and physical features.
-                - Do not invent unverified product features.
-                - Do not include watermarks, promotional text, packaging or additional accessories.
-                - Keep the product centred and fully visible with sufficient white space.
-                - Generate each image independently using a separate image-generation operation.
-                - Do not stop after generating the first image. Continue until all four images are generated.
-                - If four independent images cannot be generated, explicitly state the limitation instead of combining them.
-                Start researching and generating immediately without asking questions.
-
-                Identify the images as AI-generated outside the images themselves and disclose any uncertainty regarding the product's actual appearance.
-                PROMPT;
-            @endphp
             <div class="admin-field--wide flex flex-wrap gap-2">
                 <a class="admin-button admin-button--light" href="https://www.pinterest.com/search/pins/?q={{ rawurlencode($product->name) }}" target="_blank" rel="noopener noreferrer" aria-label="Find images of {{ $product->name }} on Pinterest (opens in a new tab)">Find images on Pinterest ↗</a>
-                <a class="admin-button admin-button--light" href="https://chatgpt.com/?q={{ rawurlencode($imagePrompt) }}" target="_blank" rel="noopener noreferrer" aria-label="Request 4 images of {{ $product->name }} with ChatGPT (opens in a new tab)">Search with ChatGPT ↗</a>
+                <a class="admin-button admin-button--light" href="https://chatgpt.com/?q={{ rawurlencode('Find 4 product images for: '.$product->name) }}" target="_blank" rel="noopener noreferrer" aria-label="Request 4 images of {{ $product->name }} with ChatGPT (opens in a new tab)">Search with ChatGPT ↗</a>
             </div>
         @endif
         <label class="admin-field admin-field--wide">Product name <span>*</span><input name="name" value="{{ old('name', $product->name) }}" maxlength="255" required>@error('name')<small class="admin-field-error">{{ $message }}</small>@enderror</label>

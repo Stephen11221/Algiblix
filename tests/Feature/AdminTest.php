@@ -351,44 +351,11 @@ class AdminTest extends TestCase
         $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
         $product->update(['name' => 'HP & <Pro> + Test']);
 
-        $prompt = <<<'PROMPT'
-        Generate exactly **four separate, high-resolution product images** of the HP & <Pro> + Test.
-
-        First, research the exact product model and use reliable manufacturer or retailer reference images to ensure visual accuracy.
-
-        Generate four independent images, one at a time:
-
-        1. **Image 1:** Front view.
-        2. **Image 2:** Back view.
-        3. **Image 3:** Side view.
-        4. **Image 4:** Angled 45-degree view.
-        **Mandatory requirements:**
-
-        - Generate four separate, individually downloadable image files.
-        - Each image must show only one complete product from one viewing angle.
-        - Never combine multiple views into a collage, grid, contact sheet or composite.
-        - Use a pure white background (#FFFFFF).
-        - Use a square 1:1 aspect ratio.
-        - Use high-resolution output, preferably 2048 × 2048 pixels or higher, where supported.
-        - Use professional e-commerce studio lighting.
-        - Maintain identical product design, colour, branding, materials and proportions across all four images.
-        - Preserve verified button placement and physical features.
-        - Do not invent unverified product features.
-        - Do not include watermarks, promotional text, packaging or additional accessories.
-        - Keep the product centred and fully visible with sufficient white space.
-        - Generate each image independently using a separate image-generation operation.
-        - Do not stop after generating the first image. Continue until all four images are generated.
-        - If four independent images cannot be generated, explicitly state the limitation instead of combining them.
-        Start researching and generating immediately without asking questions.
-
-        Identify the images as AI-generated outside the images themselves and disclose any uncertainty regarding the product's actual appearance.
-        PROMPT;
-
         $response = $this->actingAs($this->makeAdmin())
             ->get(route('admin.products.edit', $product))
             ->assertOk()
             ->assertSeeInOrder([
-                'https://chatgpt.com/?q='.rawurlencode($prompt),
+                'https://chatgpt.com/?q=Find%204%20product%20images%20for%3A%20HP%20%26%20%3CPro%3E%20%2B%20Test',
                 'Search with ChatGPT',
                 'Product name',
             ], false)
