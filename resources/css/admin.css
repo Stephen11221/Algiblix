@@ -123,6 +123,8 @@ button { color: inherit; }
 .admin-page-heading + .admin-panel { overflow: hidden; }
 .admin-toolbar { display: flex; min-height: 62px; align-items: center; gap: 13px; padding: 11px 17px; border-bottom: 1px solid var(--admin-line); }
 .admin-toolbar--catalog-actions { justify-content: space-between; }
+.admin-collapse > summary { color: #54564d; font-size: 10px; font-weight: 700; cursor: pointer; }
+.admin-collapse > form { margin-top: 12px; }
 .admin-search { display: flex; width: min(310px, 70%); height: 35px; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--admin-line); border-radius: 3px; }
 .admin-search > span { color: var(--admin-muted); font-size: 19px; }
 .admin-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 10px; }
