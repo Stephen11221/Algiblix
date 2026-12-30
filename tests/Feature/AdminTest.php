@@ -260,7 +260,9 @@ class AdminTest extends TestCase
     {
         $admin = $this->makeAdmin(['email' => 'admin@example.com', 'password' => 'secure-password']);
 
-        $this->get(route('admin.login'))->assertOk();
+        $this->get(route('admin.login'))->assertOk()
+            ->assertSee('name="password" type="password"', false)
+            ->assertSee('aria-label="Show password" aria-controls="password"', false);
 
         $this->post(route('admin.login.store'), [
             'email' => $admin->email,

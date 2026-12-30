@@ -175,8 +175,14 @@ button { color: inherit; }
 .admin-login__card > p { margin-bottom: 22px; color: var(--admin-muted); font-size: 11px; }
 .admin-form { display: grid; gap: 9px; }
 .admin-form > label:not(.admin-check) { margin-top: 7px; color: #494b43; font-size: 9px; font-weight: 700; }
-.admin-form > input { width: 100%; min-height: 40px; padding: 9px 10px; border: 1px solid #dedfd8; border-radius: 3px; outline: none; font-size: 11px; }
-.admin-form > input:focus { border-color: #9c8900; box-shadow: 0 0 0 2px rgb(245 216 0 / 19%); }
+.admin-form > input, .admin-password > input { width: 100%; min-height: 40px; padding: 9px 10px; border: 1px solid #dedfd8; border-radius: 3px; outline: none; font-size: 11px; }
+.admin-form > input:focus, .admin-password > input:focus { border-color: #9c8900; box-shadow: 0 0 0 2px rgb(245 216 0 / 19%); }
+.admin-password { position: relative; }
+.admin-password > input { padding-right: 48px; }
+.admin-password__toggle { position: absolute; inset: 0 0 0 auto; display: grid; width: 44px; place-items: center; border: 0; background: transparent; color: #5f6158; cursor: pointer; }
+.admin-password__toggle[hidden] { display: none; }
+.admin-password__toggle:hover { color: var(--admin-ink); }
+.admin-password__toggle:focus-visible { outline: 2px solid #9c8900; outline-offset: -3px; }
 .admin-form .admin-check { margin: 6px 0 8px; }
 .admin-form > .admin-button { margin-top: 5px; }
 .admin-login__back { display: block; margin-top: 19px; color: #65675e; font-size: 10px; text-align: center; }
