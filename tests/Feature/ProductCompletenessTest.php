@@ -85,6 +85,62 @@ class ProductCompletenessTest extends TestCase
             ->assertSeeText('13 incomplete products remaining');
     }
 
+    public function test_category_filter_shows_only_categories_with_incomplete_products_and_their_counts(): void
+    {
+        $data = $this->productData();
+        $secondCategory = Category::query()->create(['name' => 'Second category', 'slug' => 'second-category']);
+        $completeCategory = Category::query()->create(['name' => 'Complete only', 'slug' => 'complete-only']);
+        Category::query()->create(['name' => 'Empty category', 'slug' => 'empty-category']);
+        $completeContent = [
+            'specifications' => str_repeat('USB-C ', 150),
+            'description' => str_repeat('Reliable ', 280),
+            'image_url' => 'https://example.com/main.jpg',
+            'gallery_image_paths' => ['products/second.jpg', 'products/third.jpg'],
+        ];
+
+        foreach (range(1, 13) as $number) {
+            Product::query()->create([...$data, 'name' => "Matching product {$number}", 'is_active' => false]);
+        }
+        Product::query()->create([...$data, ...$completeContent, 'name' => 'Complete in mixed category']);
+        Product::query()->create([...$data, ...$completeContent, 'name' => 'Missing images', 'category_id' => $secondCategory->id, 'gallery_image_paths' => []]);
+        Product::query()->create([...$data, ...$completeContent, 'name' => 'Complete elsewhere', 'category_id' => $completeCategory->id]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.products.incomplete'))
+            ->assertOk()
+            ->assertSeeText('Audit category (13 incomplete)')
+            ->assertSeeText('Second category (1 incomplete)')
+            ->assertDontSeeText('Complete only')
+            ->assertDontSeeText('Empty category');
+
+        $this->get(route('admin.products.incomplete', ['search' => 'Matching']))
+            ->assertOk()
+            ->assertSeeText('Audit category (13 incomplete)')
+            ->assertSeeText('Second category (1 incomplete)')
+            ->assertDontSeeText('Complete only');
+    }
+
+    public function test_selected_category_remains_visible_after_its_products_become_complete(): void
+    {
+        $data = $this->productData();
+        Product::query()->create([
+            ...$data,
+            'specifications' => str_repeat('USB-C ', 150),
+            'description' => str_repeat('Reliable ', 280),
+            'image_url' => 'https://example.com/main.jpg',
+            'gallery_image_paths' => ['products/second.jpg', 'products/third.jpg'],
+        ]);
+        Category::query()->create(['name' => 'Unselected empty', 'slug' => 'unselected-empty']);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.products.incomplete', ['category_id' => $data['category_id']]))
+            ->assertOk()
+            ->assertSee('value="'.$data['category_id'].'" selected', false)
+            ->assertSeeText('Audit category (0 incomplete)')
+            ->assertDontSeeText('Unselected empty')
+            ->assertSeeText('No incomplete products found on this page.');
+    }
+
     public function test_admin_can_filter_by_category_and_edit_every_incomplete_product_in_that_category(): void
     {
         $data = $this->productData();

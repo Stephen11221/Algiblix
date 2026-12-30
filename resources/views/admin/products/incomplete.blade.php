@@ -39,9 +39,10 @@
                 <select name="category_id">
                     <option value="">All categories</option>
                     @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>
+                        <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }} ({{ number_format($categoryCounts[$category->id] ?? 0) }} incomplete)</option>
                     @endforeach
                 </select>
+                <small class="admin-field-hint">Category counts include all incomplete products, regardless of search.</small>
             </label>
             <button class="admin-button admin-button--light" type="submit">Filter</button>
             @if ($search !== '' || $categoryId !== null)
