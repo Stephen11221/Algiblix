@@ -4,7 +4,8 @@ const passwordToggle = document.querySelector('[data-password-toggle]');
 if (passwordToggle) {
     const passwordInput = document.getElementById(passwordToggle.getAttribute('aria-controls'));
     const passwordSlash = passwordToggle.querySelector('[data-password-slash]');
-    if (!passwordInput || !passwordSlash) {
+    const passwordText = passwordToggle.querySelector('[data-password-text]');
+    if (!passwordInput || !passwordSlash || !passwordText) {
         console.error('Password visibility control is missing its input or icon.');
     } else {
         passwordToggle.hidden = false;
@@ -13,6 +14,7 @@ if (passwordToggle) {
             passwordInput.type = isVisible ? 'text' : 'password';
             passwordToggle.setAttribute('aria-label', isVisible ? 'Hide password' : 'Show password');
             passwordToggle.setAttribute('aria-pressed', String(isVisible));
+            passwordText.textContent = isVisible ? 'Hide' : 'Show';
             passwordSlash.toggleAttribute('hidden', !isVisible);
         });
     }
