@@ -49,7 +49,7 @@ class StorefrontSeeder extends Seeder
         ];
 
         foreach ($products as [$name, $description, $price, $compareAtPrice, $photo, $badge, $categoryName, $featured, $new]) {
-            Product::query()->updateOrCreate(
+            Product::withTrashed()->updateOrCreate(
                 ['name' => $name],
                 [
                     'category_id' => Category::query()->where('name', $categoryName)->value('id'),

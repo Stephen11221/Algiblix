@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ArchivedProductController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BulkIncompleteProductController;
 use App\Http\Controllers\Admin\CatalogImportController;
@@ -51,6 +52,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/categories/import', [CategoryImportController::class, 'create'])->name('categories.import');
         Route::post('/categories/import', [CategoryImportController::class, 'store'])->name('categories.import.store');
         Route::delete('/categories', [CategoryController::class, 'destroyEmpty'])->name('categories.destroy-empty');
+        Route::get('/products/archive', [ArchivedProductController::class, 'index'])->name('products.archive');
+        Route::post('/products/archive/restore', [ArchivedProductController::class, 'restoreAll'])->name('products.archive.restore-all');
+        Route::post('/products/archive/{product}/restore', [ArchivedProductController::class, 'restore'])->withTrashed()->name('products.archive.restore');
         Route::resource('products', ProductController::class)->except('show');
         Route::resource('categories', CategoryController::class)->except('show');
     });

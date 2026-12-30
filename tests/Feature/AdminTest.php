@@ -327,7 +327,7 @@ class AdminTest extends TestCase
         $this->delete(route('admin.products.destroy', $product))
             ->assertRedirect(route('admin.products.index'));
 
-        $this->assertDatabaseMissing('products', ['id' => $product->id]);
+        $this->assertSoftDeleted($product);
     }
 
     public function test_product_edit_page_links_to_pinterest_search_above_the_name_field(): void
@@ -466,10 +466,62 @@ class AdminTest extends TestCase
 
         $this->delete(route('admin.products.destroy-all'))
             ->assertRedirect(route('admin.products.index'))
-            ->assertSessionHas('success', 'All products were deleted.');
+            ->assertSessionHas('success', 'All products were moved to the archive.');
 
-        $this->assertDatabaseCount('products', 0);
-        $disk->assertMissing([$imagePath, $galleryImagePath]);
+        $this->assertSame(0, Product::query()->count());
+        $this->assertSoftDeleted($product);
+        $disk->assertExists([$imagePath, $galleryImagePath]);
+
+        $this->post(route('admin.products.archive.restore-all'))
+            ->assertSessionHas('success', 'All archived products were restored.');
+
+        $this->assertSame(0, Product::onlyTrashed()->count());
+        $this->assertNotSoftDeleted($product);
+    }
+
+    public function test_admin_can_find_and_restore_an_archived_product(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+        $product->delete();
+        $restore = route('admin.products.archive.restore', $product);
+
+        $this->post($restore)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->post($restore)->assertForbidden();
+        $this->assertSoftDeleted($product);
+        $this->get(route('products.show', $product))->assertNotFound();
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.archive', ['search' => 'EliteBook']))
+            ->assertOk()
+            ->assertSee('action="'.$restore.'"', false);
+
+        $this->post($restore)->assertSessionHas('success', 'HP EliteBook 840 G11 was restored.');
+
+        $this->assertNotSoftDeleted($product);
+        $this->get(route('products.show', $product))->assertOk();
+    }
+
+    public function test_archived_products_keep_their_category_and_block_reimport(): void
+    {
+        $category = Category::query()->create(['name' => 'Old Stock', 'slug' => 'old-stock']);
+        $product = Product::query()->create(['name' => 'Retired Drive', 'category_id' => $category->id, 'price' => 100, 'stock_quantity' => 1]);
+        $product->delete();
+        $this->actingAs($this->makeAdmin());
+
+        $this->delete(route('admin.categories.destroy', $category))->assertSessionHas('error');
+        $this->delete(route('admin.categories.destroy-empty'));
+        $this->assertModelExists($category);
+
+        $csv = "name,category,price,stock_quantity\nRetired Drive,Old Stock,200,2\n";
+        $this->post(route('admin.products.import.store'), [
+            'file' => UploadedFile::fake()->createWithContent('products.csv', $csv),
+        ])->assertSessionHasErrors('file');
+        $this->post(route('admin.catalog-import.store'), [
+            'catalog' => UploadedFile::fake()->createWithContent('catalog.csv', $csv),
+        ])->assertSessionHasErrors('catalog');
+
+        $this->assertSoftDeleted($product);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'price' => 100]);
     }
 
     public function test_admin_can_manage_categories_but_cannot_delete_a_category_with_products(): void

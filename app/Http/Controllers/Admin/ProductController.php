@@ -117,15 +117,7 @@ class ProductController extends Controller
         }
 
         $name = $product->name;
-        $imagePaths = DB::transaction(function () use ($product): array {
-            $product = Product::query()->lockForUpdate()->findOrFail($product->id);
-            $paths = array_filter([$product->image_path, ...($product->gallery_image_paths ?? [])]);
-            $product->delete();
-
-            return $paths;
-        });
-
-        Storage::disk('public')->delete($imagePaths);
+        $product->delete();
 
         if ($request->input('return_to') === 'incomplete') {
             $search = $request->input('search');
@@ -134,70 +126,37 @@ class ProductController extends Controller
                 $filters['category_id'] = $categoryId;
             }
 
-            return redirect()->route('admin.products.incomplete', $filters)->with('success', "{$name} was deleted.");
+            return redirect()->route('admin.products.incomplete', $filters)->with('success', "{$name} was moved to the archive.");
         }
 
-        return redirect()->route('admin.products.index')->with('success', "{$name} was deleted.");
+        return redirect()->route('admin.products.index')->with('success', "{$name} was moved to the archive.");
     }
 
     public function destroyAll(): RedirectResponse
     {
-        $imagePaths = DB::transaction(function (): array {
-            $products = Product::query()->lockForUpdate()->get();
-            $imagePaths = [];
+        Product::query()->delete();
 
-            foreach ($products as $product) {
-                foreach (array_filter([$product->image_path, ...($product->gallery_image_paths ?? [])]) as $path) {
-                    $imagePaths[] = $path;
-                }
-
-                $product->delete();
-            }
-
-            return $imagePaths;
-        });
-
-        Storage::disk('public')->delete($imagePaths);
-
-        return redirect()->route('admin.products.index')->with('success', 'All products were deleted.');
+        return redirect()->route('admin.products.index')->with('success', 'All products were moved to the archive.');
     }
 
     public function destroyIncomplete(): RedirectResponse
     {
-        [$deletedCount, $imagePaths] = DB::transaction(function (): array {
-            $deletedCount = 0;
-            $deletedPaths = [];
-            $retainedPaths = [];
+        $archivedCount = DB::transaction(function (): int {
+            $archivedCount = 0;
 
             foreach (Product::query()->lockForUpdate()->get() as $product) {
-                $paths = array_filter([$product->image_path, ...($product->gallery_image_paths ?? [])]);
-
-                if (! \in_array(false, array_column($product->contentChecks(), 'passed'), true)) {
-                    foreach ($paths as $path) {
-                        $retainedPaths[$path] = true;
-                    }
-
-                    continue;
+                if (\in_array(false, array_column($product->contentChecks(), 'passed'), true)) {
+                    $product->delete();
+                    $archivedCount++;
                 }
-
-                foreach ($paths as $path) {
-                    $deletedPaths[$path] = true;
-                }
-                $product->delete();
-                $deletedCount++;
             }
 
-            return [$deletedCount, array_keys(array_diff_key($deletedPaths, $retainedPaths))];
+            return $archivedCount;
         });
 
-        if ($imagePaths !== [] && ! Storage::disk('public')->delete($imagePaths)) {
-            return redirect()->route('admin.products.incomplete')
-                ->with('error', 'Incomplete products were deleted, but some product images could not be removed.');
-        }
-
-        $message = $deletedCount === 0
+        $message = $archivedCount === 0
             ? 'No incomplete products were found.'
-            : $deletedCount.' incomplete '.($deletedCount === 1 ? 'product was' : 'products were').' deleted.';
+            : $archivedCount.' incomplete '.($archivedCount === 1 ? 'product was' : 'products were').' moved to the archive.';
 
         return redirect()->route('admin.products.incomplete')->with('success', $message);
     }
@@ -304,6 +263,8 @@ class ProductController extends Controller
             'is_featured' => ['sometimes', 'boolean'],
             'is_new' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
+        ], [
+            'name.unique' => 'This name is already used by a current or archived product.',
         ]) + [
             'is_featured' => $request->boolean('is_featured'),
             'is_new' => $request->boolean('is_new'),

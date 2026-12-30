@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 
@@ -38,6 +39,8 @@ use Illuminate\Support\Facades\Storage;
 ])]
 class Product extends Model
 {
+    use SoftDeletes;
+
     public const MAX_IMAGES = 4;
 
     public const MAX_IMAGE_DIMENSION = 6000;

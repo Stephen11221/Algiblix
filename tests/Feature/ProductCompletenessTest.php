@@ -401,7 +401,7 @@ class ProductCompletenessTest extends TestCase
         $this->get($report)->assertOk()->assertSee($product->name)->assertSee('2 images · Needs review');
 
         $this->delete(route('admin.products.destroy', $product))->assertRedirect(route('admin.products.index'));
-        $disk->assertMissing($oldPaths[2]);
+        $disk->assertExists($oldPaths[2]);
     }
 
     public function test_admin_can_upload_four_product_images_from_one_selection(): void
@@ -457,9 +457,9 @@ class ProductCompletenessTest extends TestCase
 
         $this->delete($delete, ['return_to' => 'incomplete', 'search' => 'being reviewed'])
             ->assertRedirect($report)
-            ->assertSessionHas('success', $product->name.' was deleted.');
+            ->assertSessionHas('success', $product->name.' was moved to the archive.');
 
-        $this->assertModelMissing($product);
+        $this->assertSoftDeleted($product);
         $this->get($report)->assertOk()->assertDontSee($delete);
     }
 
@@ -526,13 +526,12 @@ class ProductCompletenessTest extends TestCase
 
         $this->delete($url)
             ->assertRedirect(route('admin.products.incomplete'))
-            ->assertSessionHas('success', '14 incomplete products were deleted.');
+            ->assertSessionHas('success', '14 incomplete products were moved to the archive.');
 
-        $this->assertModelMissing($incomplete);
-        $this->assertModelExists($complete);
-        $this->assertDatabaseCount('products', 1);
-        $disk->assertMissing('products/incomplete.jpg');
-        $disk->assertExists(['products/shared.jpg', 'products/second.jpg', 'products/third.jpg']);
+        $this->assertSoftDeleted($incomplete);
+        $this->assertNotSoftDeleted($complete);
+        $this->assertSame(1, Product::query()->count());
+        $disk->assertExists(['products/shared.jpg', 'products/incomplete.jpg', 'products/second.jpg', 'products/third.jpg']);
     }
 
     private function productData(): array

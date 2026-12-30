@@ -17,7 +17,7 @@
         <div class="admin-toolbar admin-toolbar--catalog-actions">
             <a class="admin-link" href="{{ route('admin.products.incomplete') }}">Check incomplete products →</a>
             @if ($hasProducts)
-                <form method="POST" action="{{ route('admin.products.destroy-all') }}" data-confirm="Permanently delete every product in the catalogue, including hidden products and products outside the current search?">
+                <form method="POST" action="{{ route('admin.products.destroy-all') }}" data-confirm="Delete every product in the catalogue, including hidden products and products outside the current search? They can be restored from the archive.">
                     @csrf
                     @method('DELETE')
                     <button class="admin-button admin-button--danger" type="submit">Delete all products</button>
@@ -38,7 +38,7 @@
                         <td><div class="admin-product-cell">@if ($product->image)<img src="{{ $product->image }}" alt="" loading="lazy">@else<div class="admin-product-placeholder">✳</div>@endif<a class="admin-product-name" href="{{ route('admin.products.edit', $product) }}">{{ $product->name }}</a></div></td>
                         <td>{{ $product->category->name }}</td><td>KSh {{ number_format($product->price) }}</td><td>{{ number_format($product->stock_quantity) }}</td>
                         <td><span @class(['admin-status', 'admin-status--active' => $product->is_active, 'admin-status--inactive' => ! $product->is_active])>{{ $product->is_active ? 'Live' : 'Hidden' }}</span></td>
-                        <td><div class="admin-row-actions"><a href="{{ route('admin.products.edit', $product) }}">Edit</a><form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete {{ $product->name }}? This can’t be undone.">@csrf @method('DELETE')<button type="submit">Delete</button></form></div></td>
+                        <td><div class="admin-row-actions"><a href="{{ route('admin.products.edit', $product) }}">Edit</a><form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete {{ $product->name }}? You can restore it from the archive.">@csrf @method('DELETE')<button type="submit">Delete</button></form></div></td>
                     </tr>
                 @endforeach
             </tbody></table></div>

@@ -42,6 +42,7 @@ class BulkIncompleteProductController extends Controller
             'images' => ['sometimes', 'array', 'max:'.Product::MAX_IMAGES],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.Product::MAX_IMAGE_SIZE_KILOBYTES, $dimensions],
         ], [
+            'name.unique' => 'This name is already used by a current or archived product.',
             'images.*.uploaded' => 'An image could not be uploaded. Check the server upload limits and try again.',
         ]);
 

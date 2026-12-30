@@ -189,7 +189,7 @@ class ProductImportController extends Controller
             fn (array $row): string => mb_strtolower($row['values']['name']),
             array_filter($rows, fn (array $row): bool => isset($row['values'])),
         )));
-        $existingProducts = Product::query()
+        $existingProducts = Product::withTrashed()
             ->whereIn(DB::raw('LOWER(name)'), $nameKeys)
             ->get()
             ->keyBy(fn (Product $product): string => mb_strtolower($product->name));
@@ -216,6 +216,13 @@ class ProductImportController extends Controller
 
             $seenNames[$nameKey] = true;
             $existingProduct = $existingProducts->get($nameKey);
+
+            if ($existingProduct?->trashed()) {
+                $rowErrors[] = "Row {$row['line']}: '{$name}' is in the archive. Restore it before importing it again.";
+
+                continue;
+            }
+
             $missingCreationFields = array_filter(
                 ['category', 'price', 'stock_quantity'],
                 fn (string $field): bool => ! in_array($field, $headers, true) || $values[$field] === '',

@@ -23,7 +23,7 @@
         <div class="admin-toolbar admin-toolbar--catalog-actions">
             <details class="admin-collapse">
                 <summary>Bulk delete options</summary>
-                <form method="POST" action="{{ route('admin.products.destroy-incomplete') }}" data-confirm="Permanently delete all incomplete products, including hidden products and products outside the current search and page? This cannot be undone.">
+                <form method="POST" action="{{ route('admin.products.destroy-incomplete') }}" data-confirm="Delete all incomplete products, including hidden products and products outside the current search and page? They can be restored from the archive.">
                     @csrf
                     @method('DELETE')
                     <button class="admin-button admin-button--danger" type="submit">Delete all incomplete products</button>
@@ -87,7 +87,7 @@
                                 <td>
                                     <div class="admin-row-actions">
                                         <a href="{{ $editUrl }}">Edit product</a>
-                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete {{ $product->name }}? This can’t be undone.">
+                                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete {{ $product->name }}? You can restore it from the archive.">
                                             @csrf
                                             @method('DELETE')
                                             <input type="hidden" name="return_to" value="incomplete">

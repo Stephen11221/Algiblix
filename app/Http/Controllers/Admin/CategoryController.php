@@ -104,7 +104,7 @@ class CategoryController extends Controller
                 return null;
             }
 
-            $remove->products()->update(['category_id' => $keep->id]);
+            $remove->products()->withTrashed()->update(['category_id' => $keep->id]);
             $remove->delete();
 
             return [$keep->name, $remove->name];
@@ -223,6 +223,10 @@ class CategoryController extends Controller
             return back()->with('error', 'Move or delete this category’s products before deleting the category.');
         }
 
+        if ($category->products()->onlyTrashed()->exists()) {
+            return back()->with('error', 'This category has archived products. Restore and move them before deleting the category.');
+        }
+
         $name = $category->name;
         $imagePath = $category->image_path;
         $category->delete();
@@ -237,7 +241,7 @@ class CategoryController extends Controller
     public function destroyEmpty(): RedirectResponse
     {
         $deleted = DB::transaction(function () {
-            return Category::query()->doesntHave('products')->lockForUpdate()->get()
+            return Category::query()->whereDoesntHave('products', fn ($query) => $query->withTrashed())->lockForUpdate()->get()
                 ->filter(fn (Category $category) => $category->delete());
         }, 3);
 

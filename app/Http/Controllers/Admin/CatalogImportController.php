@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
@@ -91,7 +92,13 @@ class CatalogImportController extends Controller
                     'is_active' => true,
                 ];
 
-                $product = Product::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+                $product = Product::withTrashed()->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
+
+                if ($product?->trashed()) {
+                    throw ValidationException::withMessages([
+                        'catalog' => "'{$product->name}' is in the archive. Restore it before importing it again.",
+                    ]);
+                }
 
                 if ($product === null) {
                     Product::query()->create([
