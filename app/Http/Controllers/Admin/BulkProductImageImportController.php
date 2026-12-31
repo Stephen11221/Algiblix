@@ -110,6 +110,7 @@ class BulkProductImageImportController extends Controller
                         }
                         $product->gallery_image_paths = [...$existingGallery, ...$paths] ?: null;
                     }
+                    $product->is_active = true;
                     $product->save();
                     $importedProductIds[] = $id;
                     $importedImageCount += \count($files);
@@ -119,6 +120,7 @@ class BulkProductImageImportController extends Controller
                     'product_ids' => $importedProductIds,
                     'image_count' => $importedImageCount,
                     'skipped_images' => $skippedImages,
+                    'category_active' => Category::query()->findOrFail($category->id)->is_active,
                 ];
             });
         } catch (Throwable $exception) {
@@ -153,9 +155,12 @@ class BulkProductImageImportController extends Controller
 
         $productCount = \count($result['product_ids']);
         $imageCount = $result['image_count'];
+        $visibilityMessage = $result['category_active']
+            ? ' Product visibility was enabled.'
+            : ' Product visibility was enabled, but this category is hidden, so its products remain hidden.';
 
         return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
-            ->with('success', "Imported {$imageCount} ".Str::plural('image', $imageCount)." for {$productCount} ".Str::plural('product', $productCount).".{$skippedMessage} Review their appearance and licences before publishing.");
+            ->with('success', "Imported {$imageCount} ".Str::plural('image', $imageCount)." for {$productCount} ".Str::plural('product', $productCount).".{$skippedMessage}{$visibilityMessage} Review their appearance and licences.");
     }
 
     private function readArchive(ZipArchive $zip): array
