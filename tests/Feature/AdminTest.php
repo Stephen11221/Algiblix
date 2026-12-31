@@ -42,6 +42,67 @@ class AdminTest extends TestCase
         $this->delete(route('admin.categories.destroy-empty'))->assertForbidden();
     }
 
+    public function test_admin_can_change_visibility_of_all_unarchived_products_in_a_category(): void
+    {
+        $category = Category::query()->create(['name' => 'Bulk visibility', 'slug' => 'bulk-visibility', 'is_active' => true]);
+        $otherCategory = Category::query()->create(['name' => 'Other visibility', 'slug' => 'other-visibility']);
+        $products = collect(range(1, 13))->map(fn (int $number) => Product::query()->create([
+            'name' => "Visibility product {$number}",
+            'category_id' => $category->id,
+            'price' => 100,
+            'stock_quantity' => 1,
+            'is_active' => $number % 2 === 0,
+        ]));
+        $archived = Product::query()->create(['name' => 'Archived visibility', 'category_id' => $category->id, 'price' => 100, 'stock_quantity' => 1, 'is_active' => true]);
+        $archived->delete();
+        $other = Product::query()->create(['name' => 'Other visibility product', 'category_id' => $otherCategory->id, 'price' => 100, 'stock_quantity' => 1, 'is_active' => true]);
+        $url = route('admin.products.category-visibility.update');
+
+        $this->actingAs($this->makeAdmin())
+            ->get(route('admin.products.index', ['search' => 'no matching products']))
+            ->assertOk()
+            ->assertSee('Category for bulk visibility')
+            ->assertSee('Bulk visibility')
+            ->assertSee('outside the current search and page');
+
+        $this->patch($url, ['category_id' => $category->id, 'is_active' => '0'])
+            ->assertRedirect(route('admin.products.index'))
+            ->assertSessionHas('success');
+
+        foreach ($products as $product) {
+            $this->assertFalse($product->fresh()->is_active);
+        }
+        $this->assertTrue($other->fresh()->is_active);
+        $this->assertTrue($archived->fresh()->is_active);
+        $this->get(route('products.show', $products->first()))->assertNotFound();
+
+        $this->patch($url, ['category_id' => $category->id, 'is_active' => '1'])
+            ->assertRedirect(route('admin.products.index'));
+
+        foreach ($products as $product) {
+            $this->assertTrue($product->fresh()->is_active);
+        }
+        $this->assertTrue($category->fresh()->is_active);
+        $this->get(route('products.show', $products->first()))->assertOk();
+    }
+
+    public function test_category_visibility_requires_admin_and_valid_input(): void
+    {
+        $product = Product::query()->firstOrFail();
+        $url = route('admin.products.category-visibility.update');
+        $data = ['category_id' => $product->category_id, 'is_active' => '0'];
+        $this->patch($url, $data)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->patch($url, $data)->assertForbidden();
+        $this->actingAs($this->makeAdmin());
+        $this->from(route('admin.products.index'))->patch($url, ['category_id' => '', 'is_active' => '0'])
+            ->assertSessionHasErrors('category_id');
+        $this->patch($url, ['category_id' => 999999, 'is_active' => '0'])
+            ->assertSessionHasErrors('category_id');
+        $this->patch($url, ['category_id' => $product->category_id, 'is_active' => 'invalid'])
+            ->assertSessionHasErrors('is_active');
+        $this->assertTrue($product->fresh()->is_active);
+    }
+
     public function test_categories_without_images_report_requires_admin_access(): void
     {
         $url = route('admin.categories.without-images');

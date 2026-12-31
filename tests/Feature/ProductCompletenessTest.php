@@ -85,6 +85,70 @@ class ProductCompletenessTest extends TestCase
             ->assertSeeText('13 incomplete products remaining');
     }
 
+    public function test_report_filters_incomplete_products_by_brand_and_image_status(): void
+    {
+        $data = $this->productData();
+        Product::query()->create([...$data, 'name' => 'Acme missing images', 'brand' => 'Acme']);
+        Product::query()->create([...$data, 'name' => 'Acme one image', 'brand' => 'Acme', 'image_url' => 'https://example.com/image.jpg']);
+        Product::query()->create([...$data, 'name' => 'Acme enough images', 'brand' => 'Acme', 'image_url' => 'https://example.com/image.jpg', 'gallery_image_paths' => ['a.jpg', 'b.jpg']]);
+        Product::query()->create([...$data, 'name' => 'Other missing images', 'brand' => 'Other']);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        $this->get(route('admin.products.incomplete', ['brand' => 'Acme', 'image_status' => 'missing']))
+            ->assertOk()->assertSeeText('Acme missing images')
+            ->assertDontSeeText('Acme one image')->assertDontSeeText('Other missing images');
+        $this->get(route('admin.products.incomplete', ['brand' => 'Acme', 'image_status' => 'incomplete']))
+            ->assertOk()->assertSeeText('Acme missing images')->assertSeeText('Acme one image')
+            ->assertDontSeeText('Acme enough images');
+        $this->get(route('admin.products.incomplete', ['brand' => 'Acme', 'image_status' => 'complete']))
+            ->assertOk()->assertSeeText('Acme enough images')->assertDontSeeText('Acme one image');
+        $this->get(route('admin.products.incomplete', ['image_status' => 'invalid']))
+            ->assertSessionHasErrors('image_status');
+    }
+
+    public function test_product_identifiers_are_editable_and_sku_is_unique_even_for_archived_products(): void
+    {
+        $product = Product::query()->create([...$this->productData(), 'sku' => 'EXISTING-SKU']);
+        $product->delete();
+        $other = Product::query()->create([
+            'name' => 'Another product', 'category_id' => $product->category_id,
+            'price' => 100, 'stock_quantity' => 1,
+        ]);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $input = ['name' => $other->name, 'category_id' => $other->category_id, 'price' => 100,
+            'stock_quantity' => 1, 'sku' => 'NEW-SKU', 'brand' => 'Acme', 'model_number' => 'T800'];
+
+        $this->put(route('admin.products.update', $other), $input)->assertRedirect(route('admin.products.index'));
+        $this->assertDatabaseHas('products', ['id' => $other->id, 'sku' => 'NEW-SKU', 'brand' => 'Acme', 'model_number' => 'T800']);
+        $this->from(route('admin.products.edit', $other))
+            ->put(route('admin.products.update', $other), [...$input, 'sku' => 'EXISTING-SKU'])
+            ->assertSessionHasErrors('sku');
+        $this->assertDatabaseHas('products', ['id' => $other->id, 'sku' => 'NEW-SKU']);
+    }
+
+    public function test_bulk_editor_saves_identifiers_and_rejects_stale_identifier_changes(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $url = route('admin.products.incomplete.bulk.update', [$product->category_id, $product]);
+        $input = ['version' => $product->bulkEditVersion(), 'name' => $product->name,
+            'category_id' => $product->category_id, 'image_count' => 0,
+            'sku' => 'SKU-42', 'brand' => 'Acme', 'model_number' => 'T800'];
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        $this->postJson($url, $input)->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'sku' => 'SKU-42', 'brand' => 'Acme', 'model_number' => 'T800']);
+        $this->postJson($url, $input)->assertStatus(409);
+    }
+
+    public function test_invalid_incomplete_report_return_filters_do_not_delete_a_product(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->delete(route('admin.products.destroy', $product), ['return_to' => 'incomplete', 'image_status' => 'invalid'])
+            ->assertSessionHasErrors('image_status');
+        $this->assertNotSoftDeleted($product);
+    }
+
     public function test_category_filter_shows_only_categories_with_incomplete_products_and_their_counts(): void
     {
         $data = $this->productData();

@@ -2,7 +2,7 @@
     <div class="admin-alert admin-alert--error" role="alert">Please check the highlighted fields and try again.</div>
 @endif
 @php($returnFilters = $returnFilters ?? null)
-@php($returnParameters = $returnFilters === null ? [] : ['return_to' => 'incomplete', 'return_category_id' => $returnFilters['category_id'] ?? null, 'return_search' => $returnFilters['search'] ?? null])
+@php($returnParameters = $returnFilters === null ? [] : ['return_to' => 'incomplete', 'return_category_id' => $returnFilters['category_id'] ?? null, 'return_search' => $returnFilters['search'] ?? null, 'return_brand' => $returnFilters['brand'] ?? null, 'return_image_status' => $returnFilters['image_status'] ?? null])
 <form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ $product->exists ? route('admin.products.update', ['product' => $product] + $returnParameters) : route('admin.products.store') }}">
     @csrf
     @if ($product->exists) @method('PUT') @endif
@@ -14,6 +14,9 @@
             </div>
         @endif
         <label class="admin-field admin-field--wide">Product name <span>*</span><input name="name" value="{{ old('name', $product->name) }}" maxlength="255" required>@error('name')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
+        <label class="admin-field">SKU<input name="sku" value="{{ old('sku', $product->sku) }}" maxlength="255">@error('sku')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
+        <label class="admin-field">Brand<input name="brand" value="{{ old('brand', $product->brand) }}" maxlength="255">@error('brand')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
+        <label class="admin-field">Model number<input name="model_number" value="{{ old('model_number', $product->model_number) }}" maxlength="255">@error('model_number')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <label class="admin-field">Category <span>*</span><select name="category_id" required><option value="">Choose a category</option>@foreach ($categories as $category)<option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->name }}</option>@endforeach</select>@error('category_id')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <label class="admin-field">Price (KSh) <span>*</span><input name="price" type="number" min="0" step="1" value="{{ old('price', $product->price) }}" required>@error('price')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
         <label class="admin-field">Compare-at price (KSh)<input name="compare_at_price" type="number" min="0" step="1" value="{{ old('compare_at_price', $product->compare_at_price) }}">@error('compare_at_price')<small class="admin-field-error">{{ $message }}</small>@enderror</label>

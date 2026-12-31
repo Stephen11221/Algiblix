@@ -31,6 +31,9 @@
                     <legend><strong>{{ $product->name }}</strong></legend>
                     <div class="admin-form-grid">
                         <label class="admin-field admin-field--wide">Product name <span>*</span><input name="name" value="{{ $product->name }}" maxlength="255" required></label>
+                        <label class="admin-field">SKU<input name="sku" value="{{ $product->sku }}" maxlength="255"></label>
+                        <label class="admin-field">Brand<input name="brand" value="{{ $product->brand }}" maxlength="255"></label>
+                        <label class="admin-field">Model number<input name="model_number" value="{{ $product->model_number }}" maxlength="255"></label>
                         <label class="admin-field">Category <span>*</span>
                             <select name="category_id" required>
                                 @foreach ($categories as $option)

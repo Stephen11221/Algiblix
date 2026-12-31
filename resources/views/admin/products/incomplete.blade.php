@@ -44,8 +44,24 @@
                 </select>
                 <small class="admin-field-hint">Category counts include all incomplete products, regardless of search.</small>
             </label>
+            <label class="admin-field">Brand
+                <select name="brand">
+                    <option value="">All brands</option>
+                    @foreach ($brands as $option)
+                        <option value="{{ $option }}" @selected($brand === $option)>{{ $option }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="admin-field">Image status
+                <select name="image_status">
+                    <option value="">All image statuses</option>
+                    <option value="missing" @selected($imageStatus === 'missing')>No images</option>
+                    <option value="incomplete" @selected($imageStatus === 'incomplete')>Needs review</option>
+                    <option value="complete" @selected($imageStatus === 'complete')>Meets image target</option>
+                </select>
+            </label>
             <button class="admin-button admin-button--light" type="submit">Filter</button>
-            @if ($search !== '' || $categoryId !== null)
+            @if ($search !== '' || $categoryId !== null || $brand !== '' || $imageStatus !== '')
                 <a class="admin-link" href="{{ route('admin.products.incomplete') }}">Clear</a>
             @endif
             @if ($categoryId !== null)
@@ -55,7 +71,7 @@
 
         @if ($products->isEmpty())
             <div class="admin-empty">
-                <strong>{{ $search !== '' || $categoryId !== null || $products->currentPage() > 1 ? 'No incomplete products found on this page.' : 'All products meet the content requirements.' }}</strong>
+                <strong>{{ $search !== '' || $categoryId !== null || $brand !== '' || $imageStatus !== '' || $products->currentPage() > 1 ? 'No incomplete products found on this page.' : 'All products meet the content requirements.' }}</strong>
             </div>
         @else
             <div class="admin-table-wrap">
@@ -73,7 +89,7 @@
                     <tbody>
                         @foreach ($products as $row)
                             @php($product = $row['product'])
-                            @php($editUrl = route('admin.products.edit', ['product' => $product, 'return_to' => 'incomplete', 'return_category_id' => $categoryId, 'return_search' => $search]))
+                            @php($editUrl = route('admin.products.edit', ['product' => $product, 'return_to' => 'incomplete', 'return_category_id' => $categoryId, 'return_search' => $search, 'return_brand' => $brand, 'return_image_status' => $imageStatus]))
                             <tr>
                                 <td><a class="admin-product-name" href="{{ $editUrl }}">{{ $product->name }}</a></td>
                                 <td>{{ $product->category->name }}</td>
@@ -92,6 +108,8 @@
                                             @method('DELETE')
                                             <input type="hidden" name="return_to" value="incomplete">
                                             <input type="hidden" name="search" value="{{ $search }}">
+                                            <input type="hidden" name="brand" value="{{ $brand }}">
+                                            <input type="hidden" name="image_status" value="{{ $imageStatus }}">
                                             @if ($categoryId !== null)<input type="hidden" name="category_id" value="{{ $categoryId }}">@endif
                                             <button type="submit" aria-label="Delete {{ $product->name }}">Delete</button>
                                         </form>

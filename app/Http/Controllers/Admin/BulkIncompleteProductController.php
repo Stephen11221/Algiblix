@@ -35,6 +35,9 @@ class BulkIncompleteProductController extends Controller
         $data = $request->validate([
             'version' => ['required', 'string', 'size:64'],
             'name' => ['required', 'string', 'max:255', Rule::unique('products', 'name')->ignore($product)],
+            'sku' => ['nullable', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($product)],
+            'brand' => ['nullable', 'string', 'max:255'],
+            'model_number' => ['nullable', 'string', 'max:255'],
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
             'specifications' => ['nullable', 'string', 'max:10000'],
             'description' => ['nullable', 'string', 'max:10000'],
@@ -75,7 +78,7 @@ class BulkIncompleteProductController extends Controller
                     'category_id' => $data['category_id'],
                     'specifications' => $data['specifications'] ?? null,
                     'description' => $data['description'] ?? null,
-                ]);
+                ] + array_intersect_key($data, array_flip(['sku', 'brand', 'model_number'])));
 
                 if ($newPaths !== []) {
                     $product->image_path = $newPaths[0];

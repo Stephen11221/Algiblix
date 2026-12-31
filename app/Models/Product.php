@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Storage;
  * @property int $id
  * @property int $category_id
  * @property string $name
+ * @property string|null $sku
+ * @property string|null $brand
+ * @property string|null $model_number
  * @property string|null $description
  * @property string|null $specifications
  * @property string|null $image_path
@@ -24,6 +27,9 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable([
     'category_id',
     'name',
+    'sku',
+    'brand',
+    'model_number',
     'description',
     'specifications',
     'price',
@@ -102,6 +108,9 @@ class Product extends Model
     {
         return hash('sha256', json_encode([
             $this->name,
+            $this->sku,
+            $this->brand,
+            $this->model_number,
             $this->category_id,
             $this->specifications,
             $this->description,

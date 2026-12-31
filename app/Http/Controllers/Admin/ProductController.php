@@ -35,7 +35,25 @@ class ProductController extends Controller
             'products' => $products,
             'search' => $search,
             'hasProducts' => Product::query()->exists(),
+            'categories' => Category::query()->whereHas('products')->orderBy('name')->get(),
         ]);
+    }
+
+    public function updateCategoryVisibility(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $category = Category::query()->findOrFail($data['category_id']);
+        $isActive = (bool) $data['is_active'];
+        $category->products()->update(['is_active' => $isActive]);
+
+        $visibility = $isActive ? 'shown' : 'hidden';
+
+        return redirect()->route('admin.products.index')
+            ->with('success', "Products in {$category->name} were {$visibility}. Product visibility also depends on the category being active.");
     }
 
     public function create(): View
@@ -101,19 +119,29 @@ class ProductController extends Controller
         $data = $request->validate([
             'return_category_id' => ['nullable', 'integer', Rule::exists('categories', 'id')],
             'return_search' => ['nullable', 'string', 'max:120'],
+            'return_brand' => ['nullable', 'string', 'max:255'],
+            'return_image_status' => ['nullable', Rule::in(['missing', 'incomplete', 'complete'])],
         ]);
 
         return array_filter([
             'category_id' => $data['return_category_id'] ?? null,
             'search' => $data['return_search'] ?? null,
+            'brand' => $data['return_brand'] ?? null,
+            'image_status' => $data['return_image_status'] ?? null,
         ], fn ($value) => $value !== null && $value !== '');
     }
 
     public function destroy(Request $request, Product $product): RedirectResponse
     {
         $categoryId = null;
+        $validated = [];
         if ($request->input('return_to') === 'incomplete') {
-            $categoryId = $request->validate(['category_id' => ['nullable', 'integer', 'min:1']])['category_id'] ?? null;
+            $validated = $request->validate([
+                'category_id' => ['nullable', 'integer', 'min:1'],
+                'brand' => ['nullable', 'string', 'max:255'],
+                'image_status' => ['nullable', Rule::in(['missing', 'incomplete', 'complete'])],
+            ]);
+            $categoryId = $validated['category_id'] ?? null;
         }
 
         $name = $product->name;
@@ -125,6 +153,10 @@ class ProductController extends Controller
             if ($categoryId !== null) {
                 $filters['category_id'] = $categoryId;
             }
+            $filters += array_filter(
+                array_intersect_key($validated, array_flip(['brand', 'image_status'])),
+                fn ($value) => $value !== null && $value !== '',
+            );
 
             return redirect()->route('admin.products.incomplete', $filters)->with('success', "{$name} was moved to the archive.");
         }
@@ -245,6 +277,9 @@ class ProductController extends Controller
         return $request->validate([
             'category_id' => ['required', 'integer', Rule::exists('categories', 'id')],
             'name' => ['required', 'string', 'max:255', Rule::unique('products', 'name')->ignore($product)],
+            'sku' => ['nullable', 'string', 'max:255', Rule::unique('products', 'sku')->ignore($product)],
+            'brand' => ['nullable', 'string', 'max:255'],
+            'model_number' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:10000'],
             'specifications' => ['nullable', 'string', 'max:10000'],
             'price' => ['required', 'integer', 'min:0', 'max:4294967295'],

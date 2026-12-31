@@ -24,6 +24,23 @@
                 </form>
             @endif
         </div>
+        <form class="admin-toolbar" method="POST" action="{{ route('admin.products.category-visibility.update') }}" data-confirm="Change visibility for all non-archived products in the selected category, including products outside the current search and page?">
+            @csrf
+            @method('PATCH')
+            <label class="admin-field">Category for bulk visibility
+                <select name="category_id" required>
+                    <option value="">Select a category</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected((string) old('category_id') === (string) $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+                @error('category_id')<span class="admin-field-error">{{ $message }}</span>@enderror
+                @error('is_active')<span class="admin-field-error">{{ $message }}</span>@enderror
+                <small class="admin-field-hint">A product is visible only if its category is also active.</small>
+            </label>
+            <button class="admin-button admin-button--light" name="is_active" value="1" type="submit">Show all</button>
+            <button class="admin-button admin-button--light" name="is_active" value="0" type="submit">Hide all</button>
+        </form>
         <form class="admin-toolbar" method="GET" action="{{ route('admin.products.index') }}">
             <label class="admin-search"><span aria-hidden="true">⌕</span><input name="search" value="{{ $search }}" placeholder="Find a product..." aria-label="Search products"></label>
             <span class="admin-result-count">{{ $products->total() }} {{ Str::plural('product', $products->total()) }}</span>
