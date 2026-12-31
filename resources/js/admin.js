@@ -1,4 +1,5 @@
 import './bulk-incomplete';
+import './bulk-image-search';
 
 const passwordToggle = document.querySelector('[data-password-toggle]');
 if (passwordToggle) {

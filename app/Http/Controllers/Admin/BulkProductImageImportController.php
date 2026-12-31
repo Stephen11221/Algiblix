@@ -1,0 +1,214 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
+use ZipArchive;
+
+class BulkProductImageImportController extends Controller
+{
+    public function store(Request $request, Category $category): RedirectResponse
+    {
+        $data = $request->validate([
+            'archive' => ['required', 'file', 'mimes:zip', 'max:2048'],
+            'mode' => ['required', Rule::in(['replace', 'retain'])],
+            'reviewed' => ['accepted'],
+        ]);
+
+        $zip = new ZipArchive;
+        if ($zip->open($data['archive']->getRealPath()) !== true) {
+            throw ValidationException::withMessages(['archive' => 'The ZIP file could not be opened.']);
+        }
+
+        try {
+            $images = $this->readArchive($zip);
+        } finally {
+            $zip->close();
+        }
+
+        $newPaths = [];
+        try {
+            $count = DB::transaction(function () use ($category, $images, $data, &$newPaths): int {
+                $products = Product::query()->where('category_id', $category->id)
+                    ->whereKey(array_keys($images))->lockForUpdate()->get()->keyBy('id');
+                if ($products->count() !== \count($images)) {
+                    throw ValidationException::withMessages(['archive' => 'One or more product IDs are missing, archived, or in another category. Nothing was imported.']);
+                }
+
+                foreach ($images as $id => $files) {
+                    $product = $products->get($id);
+                    $existingGallery = $product->gallery_image_paths ?? [];
+                    $hasMain = filled($product->image_path) || filled($product->image_url);
+                    if ($data['mode'] === 'retain' && \count($files) + \count($existingGallery) + (int) $hasMain > Product::MAX_IMAGES) {
+                        throw ValidationException::withMessages(['archive' => "Product {$id} would exceed the four-image limit. Nothing was imported."]);
+                    }
+
+                    if ($data['mode'] === 'retain' && $product->image_url) {
+                        throw ValidationException::withMessages(['archive' => "Product {$id} has an external image that cannot be checked for duplicates. Replace its images or edit it first."]);
+                    }
+
+                    $existingHashes = [];
+                    if ($data['mode'] === 'retain') {
+                        foreach (array_filter([$product->image_path, ...$existingGallery]) as $path) {
+                            $stream = Storage::disk('public')->readStream($path);
+                            if ($stream === false) {
+                                throw new RuntimeException("Cannot read an existing image for product {$id}.");
+                            }
+                            $hash = hash_init('sha256');
+                            hash_update_stream($hash, $stream);
+                            fclose($stream);
+                            $existingHashes[] = hash_final($hash);
+                        }
+                    }
+
+                    $paths = [];
+                    foreach ($files as $file) {
+                        if (\in_array($file['hash'], $existingHashes, true) || \in_array($file['original_hash'], $existingHashes, true)) {
+                            throw ValidationException::withMessages(['archive' => "Product {$id} has a duplicate image. Nothing was imported."]);
+                        }
+                        $path = 'products/'.Str::random(40).'.'.$file['extension'];
+                        $newPaths[] = $path;
+                        if (! Storage::disk('public')->put($path, $file['contents'])) {
+                            throw new RuntimeException('Unable to store a product image.');
+                        }
+                        $paths[] = $path;
+                    }
+
+                    if ($data['mode'] === 'replace') {
+                        $product->image_path = array_shift($paths);
+                        $product->image_url = null;
+                        $product->gallery_image_paths = $paths ?: null;
+                    } else {
+                        if (! $hasMain) {
+                            $product->image_path = array_shift($paths);
+                        }
+                        $product->gallery_image_paths = [...$existingGallery, ...$paths] ?: null;
+                    }
+                    $product->save();
+                }
+
+                return $products->count();
+            });
+        } catch (Throwable $exception) {
+            if ($newPaths !== [] && ! Storage::disk('public')->delete($newPaths)) {
+                report(new RuntimeException('Could not remove images after a failed ZIP import.'));
+            }
+            throw $exception;
+        }
+
+        Log::info('Product image ZIP imported.', [
+            'admin_id' => $request->user()->id,
+            'category_id' => $category->id,
+            'product_ids' => array_keys($images),
+            'mode' => $data['mode'],
+        ]);
+
+        return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
+            ->with('success', "{$count} products received images. Review their appearance and licences before publishing.");
+    }
+
+    private function readArchive(ZipArchive $zip): array
+    {
+        if ($zip->numFiles > 301) {
+            throw ValidationException::withMessages(['archive' => 'The ZIP contains too many entries.']);
+        }
+        $images = [];
+        $totalBytes = 0;
+        $seenHashes = [];
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $entry = $zip->statIndex($index);
+            if ($entry === false) {
+                throw ValidationException::withMessages(['archive' => 'The ZIP contains an unreadable entry.']);
+            }
+            $name = $entry['name'];
+            if (preg_match('/^product-[1-9][0-9]*\\/$/D', $name)) {
+                continue;
+            }
+            if ($name === 'manifest.csv' && $entry['size'] <= 65536) {
+                continue;
+            }
+            if (! preg_match('/^product-([1-9][0-9]*)\\/0([1-4])\\.(jpg|jpeg|png|webp)$/iD', $name, $match)) {
+                throw ValidationException::withMessages(['archive' => 'Use product-ID/01.jpg through 04.jpg, .png or .webp only.']);
+            }
+            $id = (int) $match[1];
+            if ((string) $id !== $match[1]) {
+                throw ValidationException::withMessages(['archive' => 'The ZIP contains an invalid product ID.']);
+            }
+            $position = (int) $match[2];
+            if (isset($images[$id][$position])) {
+                throw ValidationException::withMessages(['archive' => "Product {$id} has a repeated image number."]);
+            }
+            $size = $entry['size'];
+            $totalBytes += $size;
+            if ($size < 1 || $size > 2 * 1024 * 1024 || $totalBytes > 32 * 1024 * 1024 || $size > max(1, $entry['comp_size']) * 200) {
+                throw ValidationException::withMessages(['archive' => 'The ZIP exceeds the allowed expanded size or compression ratio.']);
+            }
+            $contents = $zip->getFromIndex($index, $size + 1);
+            $info = \is_string($contents) ? @getimagesizefromstring($contents) : false;
+            $extension = strtolower($match[3]);
+            $expected = match ($extension) {
+                'jpg', 'jpeg' => IMAGETYPE_JPEG,
+                'png' => IMAGETYPE_PNG,
+                'webp' => IMAGETYPE_WEBP,
+            };
+            if ($contents === false || \strlen($contents) !== $size || $info === false || $info[2] !== $expected
+                || $info[0] < 1 || $info[1] < 1 || $info[0] > Product::MAX_IMAGE_DIMENSION || $info[1] > Product::MAX_IMAGE_DIMENSION
+                || $info[0] * $info[1] > 12000000) {
+                throw ValidationException::withMessages(['archive' => "Invalid image: {$name}."]);
+            }
+            if (! extension_loaded('gd')) {
+                throw new RuntimeException('The GD extension is required to validate ZIP images.');
+            }
+            if ($expected === IMAGETYPE_WEBP && (imagetypes() & IMG_WEBP) === 0) {
+                throw new RuntimeException('WebP support is required to import WebP images.');
+            }
+            $originalHash = hash('sha256', $contents);
+            $image = @imagecreatefromstring($contents);
+            if ($image === false) {
+                throw ValidationException::withMessages(['archive' => "Invalid image: {$name}."]);
+            }
+            imagealphablending($image, false);
+            imagesavealpha($image, true);
+            ob_start();
+            $encoded = match ($expected) {
+                IMAGETYPE_JPEG => imagejpeg($image, null, 90),
+                IMAGETYPE_PNG => imagepng($image),
+                IMAGETYPE_WEBP => imagewebp($image),
+            };
+            $contents = ob_get_clean();
+            imagedestroy($image);
+            if (! $encoded || $contents === false) {
+                throw new RuntimeException('Could not process an image from the ZIP.');
+            }
+            $hash = hash('sha256', $contents);
+            if (isset($seenHashes[$id][$hash])) {
+                throw ValidationException::withMessages(['archive' => "Product {$id} has duplicate images."]);
+            }
+            $seenHashes[$id][$hash] = true;
+            $images[$id][$position] = ['contents' => $contents, 'extension' => $extension, 'hash' => $hash, 'original_hash' => $originalHash];
+        }
+        if ($images === [] || \count($images) > 60) {
+            throw ValidationException::withMessages(['archive' => 'The ZIP must contain images for 1 to 60 products.']);
+        }
+        foreach ($images as $id => &$files) {
+            ksort($files);
+            if (array_keys($files) !== range(1, \count($files))) {
+                throw ValidationException::withMessages(['archive' => "Product {$id} images must start at 01 without gaps."]);
+            }
+        }
+
+        return $images;
+    }
+}

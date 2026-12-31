@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ArchivedProductController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BulkIncompleteProductController;
+use App\Http\Controllers\Admin\BulkProductImageImportController;
 use App\Http\Controllers\Admin\CatalogImportController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CategoryImportController;
@@ -33,6 +34,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::resource('slides', HomepageSlideController::class)->except('show');
         Route::get('/products/incomplete', IncompleteProductController::class)->name('products.incomplete');
         Route::get('/products/incomplete/bulk/{category}', [BulkIncompleteProductController::class, 'edit'])->name('products.incomplete.bulk.edit');
+        Route::post('/products/incomplete/bulk/{category}/images', [BulkProductImageImportController::class, 'store'])->name('products.incomplete.bulk.images');
         Route::post('/products/incomplete/bulk/{category}/{product}', [BulkIncompleteProductController::class, 'update'])->name('products.incomplete.bulk.update');
         Route::delete('/products/incomplete', [ProductController::class, 'destroyIncomplete'])->name('products.destroy-incomplete');
         Route::get('/products/missing-specifications/export', [ProductImportController::class, 'missingSpecifications'])->name('products.missing-specifications.export');

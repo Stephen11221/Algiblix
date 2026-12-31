@@ -14,6 +14,33 @@
         </div>
     </div>
 
+    <section class="admin-panel admin-edit-form" data-image-search>
+        <h2>Search for product images with AI</h2>
+        <p>Select up to 60 products below, then prepare a prompt to copy into ChatGPT. Check every image and its licence before importing; AI can make mistakes. Product details are shared only when you paste them into ChatGPT.</p>
+        <div class="admin-toolbar">
+            <label class="admin-check"><input type="checkbox" data-select-search-products><span>Select first 60 products</span></label>
+            <button type="button" class="admin-button admin-button--light" data-prepare-search>Prepare prompt</button>
+            <a class="admin-button admin-button--light" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a>
+            <span data-search-status role="status" aria-live="polite"></span>
+        </div>
+        <label class="admin-field">Prompt to copy
+            <textarea rows="8" readonly data-search-prompt></textarea>
+        </label>
+    </section>
+
+    <form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.products.incomplete.bulk.images', $category) }}" data-confirm="Import these reviewed images? The selected mode will affect existing product images.">
+        @csrf
+        <h2>Import reviewed image ZIP</h2>
+        <p class="admin-field-hint">Maximum 2 MB per ZIP and 60 products; each image must be at most 6,000 × 6,000 pixels and 12 megapixels. Use product-ID/01.jpg, 02.jpg, 03.jpg and 04.jpg (PNG and WebP also accepted). Image 01 is the main image when replacing. Files must be reviewed before upload.</p>
+        @if ($errors->any())<div class="admin-alert admin-alert--error" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>@endif
+        <label class="admin-field">ZIP file<input type="file" name="archive" accept=".zip,application/zip" required></label>
+        <label class="admin-field">Existing images
+            <select name="mode" required><option value="retain">Retain and add images</option><option value="replace">Replace image sets</option></select>
+        </label>
+        <label class="admin-check"><input type="checkbox" name="reviewed" value="1" required><span>I checked the product IDs, images and reuse licences.</span></label>
+        <button class="admin-button admin-button--dark" type="submit">Import images</button>
+    </form>
+
     <div data-bulk-editor>
         <div class="admin-toolbar">
             <button class="admin-button admin-button--dark" type="button" data-save-all disabled>Save all changes</button>
@@ -23,7 +50,8 @@
         <p class="admin-field-hint">Only changed products are saved. Selecting 1–4 new images replaces that product's entire image set; leave the upload empty to keep it. PHP upload limits: {{ ini_get('upload_max_filesize') }} per file, {{ ini_get('post_max_size') }} per product. Other server limits may also apply. Replaced files are retained in storage.</p>
 
         @forelse ($products as $product)
-            <form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.products.incomplete.bulk.update', [$category, $product]) }}" data-bulk-product>
+            <label class="admin-check"><input type="checkbox" data-search-product="{{ $product->id }}"><span>Select {{ $product->name }} for AI search</span></label>
+            <form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.products.incomplete.bulk.update', [$category, $product]) }}" data-bulk-product data-product-id="{{ $product->id }}">
                 @csrf
                 <input type="hidden" name="version" value="{{ $product->bulkEditVersion() }}">
                 <input type="hidden" name="image_count" value="0">
