@@ -52,28 +52,27 @@ class BulkProductImageImportController extends Controller
                 $importedProductIds = [];
                 $importedImageCount = 0;
                 $skippedImages = [];
+                $duplicateImages = [];
                 foreach ($images as $id => $files) {
                     $product = $products->get($id);
                     $existingGallery = $product->gallery_image_paths ?? [];
                     $hasMain = filled($product->image_path) || filled($product->image_url);
-                    if ($data['mode'] === 'retain') {
-                        $availableSlots = max(0, Product::MAX_IMAGES - \count($existingGallery) - (int) $hasMain);
-                        if (\count($files) > $availableSlots) {
-                            foreach (\array_slice($files, $availableSlots, null, true) as $position => $file) {
-                                $skippedImages[$id][] = \sprintf('%02d.%s', $position, $file['extension']);
-                            }
-                            $files = \array_slice($files, 0, $availableSlots, true);
+                    $availableSlots = $data['mode'] === 'retain'
+                        ? max(0, Product::MAX_IMAGES - \count($existingGallery) - (int) $hasMain)
+                        : Product::MAX_IMAGES;
+                    if ($availableSlots === 0) {
+                        foreach ($files as $position => $file) {
+                            $skippedImages[$id][] = \sprintf('%02d.%s', $position, $file['extension']);
                         }
-                        if ($files === []) {
-                            continue;
-                        }
+
+                        continue;
                     }
 
                     if ($data['mode'] === 'retain' && $product->image_url) {
                         throw ValidationException::withMessages(['archive' => "Product {$id} has an external image that cannot be checked for duplicates. Replace its images or edit it first."]);
                     }
 
-                    $existingHashes = [];
+                    $seenHashes = [];
                     if ($data['mode'] === 'retain') {
                         foreach (array_filter([$product->image_path, ...$existingGallery]) as $path) {
                             $stream = Storage::disk('public')->readStream($path);
@@ -83,14 +82,24 @@ class BulkProductImageImportController extends Controller
                             $hash = hash_init('sha256');
                             hash_update_stream($hash, $stream);
                             fclose($stream);
-                            $existingHashes[] = hash_final($hash);
+                            $seenHashes[hash_final($hash)] = true;
                         }
                     }
 
                     $paths = [];
-                    foreach ($files as $file) {
-                        if (\in_array($file['hash'], $existingHashes, true) || \in_array($file['original_hash'], $existingHashes, true)) {
-                            throw ValidationException::withMessages(['archive' => "Product {$id} has a duplicate image. Nothing was imported."]);
+                    foreach ($files as $position => $file) {
+                        $filename = \sprintf('%02d.%s', $position, $file['extension']);
+                        if (isset($seenHashes[$file['hash']]) || isset($seenHashes[$file['original_hash']])) {
+                            $duplicateImages[$id][] = $filename;
+
+                            continue;
+                        }
+                        $seenHashes[$file['hash']] = true;
+                        $seenHashes[$file['original_hash']] = true;
+                        if (\count($paths) >= $availableSlots) {
+                            $skippedImages[$id][] = $filename;
+
+                            continue;
                         }
                         $path = 'products/'.Str::random(40).'.'.$file['extension'];
                         $newPaths[] = $path;
@@ -100,6 +109,10 @@ class BulkProductImageImportController extends Controller
                         $paths[] = $path;
                     }
 
+                    if ($paths === []) {
+                        continue;
+                    }
+                    $importedImageCount += \count($paths);
                     if ($data['mode'] === 'replace') {
                         $product->image_path = array_shift($paths);
                         $product->image_url = null;
@@ -113,13 +126,13 @@ class BulkProductImageImportController extends Controller
                     $product->is_active = true;
                     $product->save();
                     $importedProductIds[] = $id;
-                    $importedImageCount += \count($files);
                 }
 
                 return [
                     'product_ids' => $importedProductIds,
                     'image_count' => $importedImageCount,
                     'skipped_images' => $skippedImages,
+                    'duplicate_images' => $duplicateImages,
                     'category_active' => Category::query()->findOrFail($category->id)->is_active,
                 ];
             });
@@ -136,6 +149,7 @@ class BulkProductImageImportController extends Controller
             'product_ids' => $result['product_ids'],
             'image_count' => $result['image_count'],
             'skipped_images' => $result['skipped_images'],
+            'duplicate_images' => $result['duplicate_images'],
             'mode' => $data['mode'],
         ]);
 
@@ -148,9 +162,18 @@ class BulkProductImageImportController extends Controller
             $skippedMessage = ' Skipped images because of the four-image limit: '.implode('; ', $skipped).'.';
         }
 
+        $duplicateMessage = '';
+        if ($result['duplicate_images'] !== []) {
+            $duplicates = [];
+            foreach ($result['duplicate_images'] as $id => $filenames) {
+                $duplicates[] = "product {$id}: ".implode(', ', $filenames);
+            }
+            $duplicateMessage = ' Skipped duplicate images: '.implode('; ', $duplicates).'.';
+        }
+
         if ($result['image_count'] === 0) {
             return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
-                ->with('error', 'No images were imported.'.$skippedMessage);
+                ->with('error', 'No images were imported.'.$duplicateMessage.$skippedMessage);
         }
 
         $productCount = \count($result['product_ids']);
@@ -160,7 +183,7 @@ class BulkProductImageImportController extends Controller
             : ' Product visibility was enabled, but this category is hidden, so its products remain hidden.';
 
         return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
-            ->with('success', "Imported {$imageCount} ".Str::plural('image', $imageCount)." for {$productCount} ".Str::plural('product', $productCount).".{$skippedMessage}{$visibilityMessage} Review their appearance and licences.");
+            ->with('success', "Imported {$imageCount} ".Str::plural('image', $imageCount)." for {$productCount} ".Str::plural('product', $productCount).".{$duplicateMessage}{$skippedMessage}{$visibilityMessage} Review their appearance and licences.");
     }
 
     private function readArchive(ZipArchive $zip): array
@@ -171,7 +194,6 @@ class BulkProductImageImportController extends Controller
         $images = [];
         $fileCount = 0;
         $totalBytes = 0;
-        $seenHashes = [];
         for ($index = 0; $index < $zip->numFiles; $index++) {
             $entry = $zip->statIndex($index);
             if ($entry === false) {
@@ -241,10 +263,6 @@ class BulkProductImageImportController extends Controller
                 throw new RuntimeException('Could not process an image from the ZIP.');
             }
             $hash = hash('sha256', $contents);
-            if (isset($seenHashes[$id][$hash])) {
-                throw ValidationException::withMessages(['archive' => "Product {$id} has duplicate images."]);
-            }
-            $seenHashes[$id][$hash] = true;
             $images[$id][$position] = ['contents' => $contents, 'extension' => $extension, 'hash' => $hash, 'original_hash' => $originalHash];
         }
         if ($images === []) {
