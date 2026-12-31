@@ -19,7 +19,7 @@ class BulkIncompleteProductController extends Controller
 {
     public function edit(Category $category): View
     {
-        $products = $category->products()->orderBy('name')->get()
+        $products = $category->products()->forIncompleteReview()->orderBy('name')->get()
             ->filter(fn (Product $product): bool => \in_array(false, array_column($product->contentChecks(), 'passed'), true));
 
         return view('admin.products.incomplete-bulk', [

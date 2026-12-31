@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string $name
  * @property string|null $image_path
  * @property string|null $image_url
+ * @property bool $is_active
  * @property-read string|null $image
  * @property-read int|null $products_count
  */

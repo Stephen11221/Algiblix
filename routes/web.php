@@ -33,6 +33,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
         Route::resource('slides', HomepageSlideController::class)->except('show');
         Route::get('/products/incomplete', IncompleteProductController::class)->name('products.incomplete');
+        Route::patch('/products/incomplete/{product}/publish', [ProductController::class, 'publishIncomplete'])->name('products.incomplete.publish');
+        Route::patch('/products/{product}/incomplete-review', [ProductController::class, 'restoreIncompleteReview'])->name('products.incomplete.restore-review');
         Route::get('/products/incomplete/bulk/{category}', [BulkIncompleteProductController::class, 'edit'])->name('products.incomplete.bulk.edit');
         Route::post('/products/incomplete/bulk/{category}/images', [BulkProductImageImportController::class, 'store'])->name('products.incomplete.bulk.images');
         Route::post('/products/incomplete/bulk/{category}/{product}', [BulkIncompleteProductController::class, 'update'])->name('products.incomplete.bulk.update');

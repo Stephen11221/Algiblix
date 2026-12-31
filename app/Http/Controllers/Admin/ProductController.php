@@ -110,6 +110,41 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('success', "{$product->name} was updated.");
     }
 
+    public function publishIncomplete(Request $request, Product $product): RedirectResponse
+    {
+        $returnFilters = $this->incompleteReturnFilters($request) ?? [];
+        $published = DB::transaction(function () use ($product): bool {
+            $product = Product::query()->lockForUpdate()->findOrFail($product->id);
+            $category = Category::query()->lockForUpdate()->findOrFail($product->category_id);
+            if (! $category->is_active) {
+                return false;
+            }
+
+            $product->is_active = true;
+            $product->excluded_from_incomplete = true;
+            $product->save();
+
+            return true;
+        });
+
+        if (! $published) {
+            return redirect()->route('admin.products.incomplete', $returnFilters)
+                ->with('error', 'The product cannot be published while its category is hidden. Activate the category first.');
+        }
+
+        return redirect()->route('admin.products.incomplete', $returnFilters)
+            ->with('success', "{$product->name} is public and excluded from incomplete review. You can restore review from its edit page.");
+    }
+
+    public function restoreIncompleteReview(Product $product): RedirectResponse
+    {
+        $product->excluded_from_incomplete = false;
+        $product->save();
+
+        return redirect()->route('admin.products.edit', $product)
+            ->with('success', "{$product->name} will appear in incomplete review if it has missing content. Its visibility was not changed.");
+    }
+
     private function incompleteReturnFilters(Request $request): ?array
     {
         if ($request->query('return_to') !== 'incomplete') {
@@ -176,7 +211,7 @@ class ProductController extends Controller
         $archivedCount = DB::transaction(function (): int {
             $archivedCount = 0;
 
-            foreach (Product::query()->lockForUpdate()->get() as $product) {
+            foreach (Product::query()->forIncompleteReview()->lockForUpdate()->get() as $product) {
                 if (\in_array(false, array_column($product->contentChecks(), 'passed'), true)) {
                     $product->delete();
                     $archivedCount++;

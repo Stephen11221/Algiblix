@@ -332,6 +332,95 @@ class ProductCompletenessTest extends TestCase
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
     }
 
+    public function test_admin_can_publish_and_restore_review_without_changing_product_content(): void
+    {
+        $data = $this->productData();
+        $product = Product::query()->create([
+            ...$data, 'name' => 'Approved product', 'brand' => 'Acme', 'is_active' => false,
+            'description' => 'Short description', 'specifications' => 'Short specifications',
+        ]);
+        $other = Product::query()->create([...$data, 'name' => 'Still incomplete']);
+        $filters = ['category_id' => $data['category_id'], 'search' => 'Approved', 'brand' => 'Acme', 'image_status' => 'missing'];
+        $publish = route('admin.products.incomplete.publish', [
+            'product' => $product, 'return_to' => 'incomplete', 'return_category_id' => $data['category_id'],
+            'return_search' => 'Approved', 'return_brand' => 'Acme', 'return_image_status' => 'missing',
+        ]);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        $this->get(route('products.show', $product))->assertNotFound();
+        $this->get(route('admin.products.incomplete', $filters))->assertOk()->assertSeeText('Publish');
+        $this->patch($publish)
+            ->assertRedirect(route('admin.products.incomplete', $filters))
+            ->assertSessionHas('success', "{$product->name} is public and excluded from incomplete review. You can restore review from its edit page.");
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id, 'is_active' => true, 'excluded_from_incomplete' => true,
+            'description' => 'Short description', 'specifications' => 'Short specifications', 'image_path' => null,
+        ]);
+        $this->get(route('products.show', $product))->assertOk()->assertSeeText('Approved product');
+        $this->get(route('admin.products.incomplete'))
+            ->assertOk()->assertDontSeeText('Approved product')->assertSeeText('Audit category (1 incomplete)');
+        $this->get(route('admin.products.incomplete', $filters))
+            ->assertOk()->assertDontSeeText('Approved product')->assertSeeText('Audit category (1 incomplete)');
+        $this->get(route('admin.products.incomplete.bulk.edit', $data['category_id']))
+            ->assertOk()->assertDontSeeText('Approved product')->assertSeeText('Still incomplete');
+
+        $this->delete(route('admin.products.destroy-incomplete'))->assertSessionHas('success');
+        $this->assertNotSoftDeleted($product);
+        $this->assertSoftDeleted($other);
+        $this->get(route('admin.products.edit', $product))->assertOk()->assertSeeText('Return to incomplete review');
+        $this->patch(route('admin.products.incomplete.restore-review', $product))
+            ->assertRedirect(route('admin.products.edit', $product));
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => true, 'excluded_from_incomplete' => false]);
+        $this->get(route('admin.products.incomplete'))->assertOk()->assertSeeText('Approved product');
+        $this->get(route('products.show', $product))->assertOk();
+    }
+
+    public function test_publishing_is_rejected_if_the_category_is_hidden(): void
+    {
+        $product = Product::query()->create([...$this->productData(), 'is_active' => false]);
+        $product->category->update(['is_active' => false]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->patch(route('admin.products.incomplete.publish', $product))
+            ->assertRedirect(route('admin.products.incomplete'))
+            ->assertSessionHas('error', 'The product cannot be published while its category is hidden. Activate the category first.');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => false, 'excluded_from_incomplete' => false]);
+        $this->assertFalse($product->category->fresh()->is_active);
+        $this->get(route('products.show', $product))->assertNotFound();
+    }
+
+    public function test_invalid_return_filters_do_not_publish_an_incomplete_product(): void
+    {
+        $product = Product::query()->create([...$this->productData(), 'is_active' => false]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->patch(route('admin.products.incomplete.publish', [
+                'product' => $product, 'return_to' => 'incomplete', 'return_image_status' => 'invalid',
+            ]))->assertSessionHasErrors('return_image_status');
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => false, 'excluded_from_incomplete' => false]);
+    }
+
+    public function test_publishing_and_restoring_review_require_admin_and_exclude_archived_products(): void
+    {
+        $product = Product::query()->create([...$this->productData(), 'is_active' => false]);
+        $publish = route('admin.products.incomplete.publish', $product);
+        $restore = route('admin.products.incomplete.restore-review', $product);
+
+        $this->patch($publish)->assertRedirect(route('admin.login'));
+        $this->patch($restore)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->patch($publish)->assertForbidden();
+        $this->patch($restore)->assertForbidden();
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'is_active' => false, 'excluded_from_incomplete' => false]);
+
+        $product->delete();
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->patch($publish)->assertNotFound();
+        $this->patch($restore)->assertNotFound();
+    }
+
     #[TestWith([150, 270, 3, true])]
     #[TestWith([240, 300, 4, true])]
     #[TestWith([149, 280, 3, false])]
@@ -355,7 +444,7 @@ class ProductCompletenessTest extends TestCase
             ->assertOk();
 
         if ($complete) {
-            $response->assertDontSee($product->name)->assertSee('All products meet the content requirements.');
+            $response->assertDontSee($product->name)->assertSee('No products need incomplete review.');
         } else {
             $response->assertSee($product->name)->assertSee('Needs review');
         }

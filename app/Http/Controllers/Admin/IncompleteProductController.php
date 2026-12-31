@@ -37,6 +37,7 @@ class IncompleteProductController extends Controller
 
         if ($countCategoriesSeparately) {
             foreach (Product::query()
+                ->forIncompleteReview()
                 ->select(['id', 'category_id', 'specifications', 'description', 'image_path', 'image_url', 'gallery_image_paths'])
                 ->lazyByIdDesc(200) as $product) {
                 if (\in_array(false, array_column($product->contentChecks(), 'passed'), true)) {
@@ -46,6 +47,7 @@ class IncompleteProductController extends Controller
         }
 
         foreach (Product::query()
+            ->forIncompleteReview()
             ->with('category:id,name')
             ->when($search !== '', fn ($query) => $query->whereLike('name', "%{$search}%"))
             ->when($categoryId !== null, fn ($query) => $query->where('category_id', $categoryId))

@@ -7,7 +7,7 @@
     <div class="admin-page-heading">
         <div>
             <h1>Incomplete products</h1>
-            <p>Products appear here when they miss a content requirement. Fix the flagged fields to clear them from this list.</p>
+            <p>Products appear here when they miss a content requirement. Fix the flagged fields or publish and exclude them from review. Excluded products can be returned to review from their edit page.</p>
             <p class="admin-incomplete-count">
                 <strong>{{ number_format($incompleteCount) }}</strong>
                 <span>incomplete {{ Str::plural('product', $incompleteCount) }} remaining</span>
@@ -71,7 +71,7 @@
 
         @if ($products->isEmpty())
             <div class="admin-empty">
-                <strong>{{ $search !== '' || $categoryId !== null || $brand !== '' || $imageStatus !== '' || $products->currentPage() > 1 ? 'No incomplete products found on this page.' : 'All products meet the content requirements.' }}</strong>
+                <strong>{{ $search !== '' || $categoryId !== null || $brand !== '' || $imageStatus !== '' || $products->currentPage() > 1 ? 'No incomplete products found on this page.' : 'No products need incomplete review.' }}</strong>
             </div>
         @else
             <div class="admin-table-wrap">
@@ -103,6 +103,11 @@
                                 <td>
                                     <div class="admin-row-actions">
                                         <a href="{{ $editUrl }}">Edit product</a>
+                                        <form method="POST" action="{{ route('admin.products.incomplete.publish', ['product' => $product, 'return_to' => 'incomplete', 'return_category_id' => $categoryId, 'return_search' => $search, 'return_brand' => $brand, 'return_image_status' => $imageStatus]) }}" data-confirm="Publish {{ $product->name }} and exclude it from incomplete review, even if content is missing?">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" aria-label="Publish {{ $product->name }} and exclude from incomplete review">Publish &amp; remove</button>
+                                        </form>
                                         <form method="POST" action="{{ route('admin.products.destroy', $product) }}" data-confirm="Delete {{ $product->name }}? You can restore it from the archive.">
                                             @csrf
                                             @method('DELETE')

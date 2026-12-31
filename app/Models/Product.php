@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $image_path
  * @property string|null $image_url
  * @property array<int, string>|null $gallery_image_paths
+ * @property bool $is_active
+ * @property bool $excluded_from_incomplete
  */
 #[Fillable([
     'category_id',
@@ -60,6 +62,12 @@ class Product extends Model
             ->whereRelation('category', 'is_active', true);
     }
 
+    #[Scope]
+    protected function forIncompleteReview(Builder $query): Builder
+    {
+        return $query->where('excluded_from_incomplete', false);
+    }
+
     protected function casts(): array
     {
         return [
@@ -70,6 +78,7 @@ class Product extends Model
             'is_featured' => 'boolean',
             'is_new' => 'boolean',
             'is_active' => 'boolean',
+            'excluded_from_incomplete' => 'boolean',
         ];
     }
 
