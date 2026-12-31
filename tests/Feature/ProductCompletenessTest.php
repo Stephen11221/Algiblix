@@ -409,6 +409,23 @@ class ProductCompletenessTest extends TestCase
             ->assertSeeText('13 incomplete products in this category.');
     }
 
+    public function test_bulk_editor_selects_only_the_first_sixty_products_for_image_search(): void
+    {
+        $data = $this->productData();
+        $products = collect(range(1, 61))->map(fn (int $number) => Product::query()->create([
+            ...$data, 'name' => sprintf('Batch product %02d', $number),
+        ]));
+
+        $response = $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.products.incomplete.bulk.edit', $data['category_id']))
+            ->assertOk()
+            ->assertSee('data-search-product="'.$products->first()->id.'" checked', false)
+            ->assertDontSee('data-search-product="'.$products->last()->id.'" checked', false);
+
+        $this->assertSame(61, substr_count($response->getContent(), 'data-search-product='));
+        $this->assertSame(60, preg_match_all('/data-search-product="\d+" checked\b/', $response->getContent()));
+    }
+
     public function test_single_product_edit_returns_to_the_selected_incomplete_category_and_search(): void
     {
         $product = Product::query()->create($this->productData());

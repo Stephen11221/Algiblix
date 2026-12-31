@@ -16,12 +16,12 @@
 
     <section class="admin-panel admin-edit-form" data-image-search>
         <h2>Search for product images with AI</h2>
-        <p>Select up to 60 products below. The prompt updates automatically and can be copied into ChatGPT. Check every image and its licence before importing; AI can make mistakes. Product details are shared only when you paste them into ChatGPT.</p>
+        <p>The first 60 products are selected automatically. Adjust the selection below; the prompt updates automatically and can be copied into ChatGPT. Check every image and its licence before importing; AI can make mistakes. Product details are shared only when you paste them into ChatGPT.</p>
         <div class="admin-toolbar">
             <label class="admin-check"><input type="checkbox" data-select-search-products><span>Select first 60 products</span></label>
             <button type="button" class="admin-button admin-button--light" data-prepare-search>Select prompt to copy</button>
             <a class="admin-button admin-button--light" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a>
-            <span data-search-status role="status" aria-live="polite"></span>
+            <span data-search-status role="status" aria-live="polite">Loading prompt. If it does not appear, refresh the page or contact your administrator.</span>
         </div>
         <label class="admin-field">Prompt to copy
             <textarea rows="8" readonly data-search-prompt></textarea>
@@ -50,7 +50,7 @@
         <p class="admin-field-hint">Only changed products are saved. Selecting 1–4 new images replaces that product's entire image set; leave the upload empty to keep it. PHP upload limits: {{ ini_get('upload_max_filesize') }} per file, {{ ini_get('post_max_size') }} per product. Other server limits may also apply. Replaced files are retained in storage.</p>
 
         @forelse ($products as $product)
-            <label class="admin-check"><input type="checkbox" data-search-product="{{ $product->id }}"><span>Select {{ $product->name }} for AI search</span></label>
+            <label class="admin-check"><input type="checkbox" data-search-product="{{ $product->id }}" @checked($loop->index < 60)><span>Select {{ $product->name }} for AI search</span></label>
             <form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.products.incomplete.bulk.update', [$category, $product]) }}" data-bulk-product data-product-id="{{ $product->id }}">
                 @csrf
                 <input type="hidden" name="version" value="{{ $product->bulkEditVersion() }}">
