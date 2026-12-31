@@ -160,9 +160,10 @@ class ProductCompletenessTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
 
         $this->post($url, ['archive' => $this->batchZip(["product-{$product->id}/01.png" => $this->batchImage(1)]), 'mode' => 'retain', 'reviewed' => '1'])
-            ->assertSessionHas('error', "No images were imported. Skipped duplicate images: product {$product->id}: 01.png.");
+            ->assertSessionHas('success', "No new images were imported. Reused existing images: product {$product->id}: 01.png. Product visibility was enabled. Review their appearance and licences.");
         $this->assertSame('products/current.png', $product->fresh()->image_path);
-        $this->assertFalse($product->fresh()->is_active);
+        $this->assertTrue($product->fresh()->is_active);
+        $this->get(route('products.show', $product))->assertOk()->assertSee('/storage/products/current.png', false);
         $this->post($url, ['archive' => $this->batchZip(["product-{$product->id}/01.png" => $this->batchImage(2)]), 'mode' => 'retain', 'reviewed' => '1'])
             ->assertSessionHas('success');
         $product->refresh();
@@ -233,6 +234,10 @@ class ProductCompletenessTest extends TestCase
             'gallery_image_paths' => ['products/partial-gallery.png'],
         ]);
         $empty = Product::query()->create([...$data, 'name' => 'Empty product', 'is_active' => false]);
+        $disk->put('products/full-main.png', $this->batchImage(3));
+        $disk->put('products/full-1.png', $this->batchImage(4));
+        $disk->put('products/full-2.png', $this->batchImage(5));
+        $disk->put('products/full-3.png', $this->batchImage(6));
         $disk->put('products/partial-main.png', $this->batchImage(3));
         $disk->put('products/partial-gallery.png', $this->batchImage(4));
         $entries = [
@@ -249,7 +254,7 @@ class ProductCompletenessTest extends TestCase
                 'archive' => $this->batchZip($entries), 'mode' => 'retain', 'reviewed' => '1',
             ])
             ->assertRedirect(route('admin.products.incomplete', ['category_id' => $data['category_id']]))
-            ->assertSessionHas('success', "Imported 3 images for 2 products. Skipped duplicate images: product {$partial->id}: 03.png, 04.png. Skipped images because of the four-image limit: product {$full->id}: 01.png, 02.png. Product visibility was enabled. Review their appearance and licences.");
+            ->assertSessionHas('success', "Imported 3 images for 2 products. Reused existing images: product {$partial->id}: 03.png, 04.png. Skipped images because of the four-image limit: product {$full->id}: 01.png, 02.png. Product visibility was enabled. Review their appearance and licences.");
 
         $this->assertSame('products/full-main.png', $full->fresh()->image_path);
         $this->assertFalse($full->fresh()->is_active);
@@ -266,7 +271,7 @@ class ProductCompletenessTest extends TestCase
             $this->assertSame(imagecolorat($expected, 0, 0), imagecolorat($actual, 0, 0));
         }
         $disk->assertExists([$partial->gallery_image_paths[1], $partial->gallery_image_paths[2], $empty->fresh()->image_path]);
-        $disk->assertCount('products', 5);
+        $disk->assertCount('products', 9);
     }
 
     public function test_zip_import_skips_duplicates_before_filling_available_slots(): void
@@ -292,7 +297,7 @@ class ProductCompletenessTest extends TestCase
                     "product-{$other->id}/01.png" => $this->batchImage(2),
                 ]),
                 'mode' => 'retain', 'reviewed' => '1',
-            ])->assertSessionHas('success', "Imported 2 images for 2 products. Skipped duplicate images: product {$product->id}: 01.png, 03.png. Skipped images because of the four-image limit: product {$product->id}: 04.png. Product visibility was enabled. Review their appearance and licences.");
+            ])->assertSessionHas('success', "Imported 2 images for 2 products. Reused existing images: product {$product->id}: 01.png. Skipped duplicate images: product {$product->id}: 03.png. Skipped images because of the four-image limit: product {$product->id}: 04.png. Product visibility was enabled. Review their appearance and licences.");
 
         $product->refresh();
         $this->assertSame('products/main.png', $product->image_path);
@@ -329,7 +334,7 @@ class ProductCompletenessTest extends TestCase
         $disk->assertCount('products', 3);
     }
 
-    public function test_zip_import_continues_when_an_entire_product_has_only_duplicate_images(): void
+    public function test_zip_import_reuses_existing_images_and_continues_with_other_products(): void
     {
         $disk = Storage::fake('public');
         $data = $this->productData();
@@ -346,22 +351,139 @@ class ProductCompletenessTest extends TestCase
                     "product-{$other->id}/01.png" => $this->batchImage(2),
                 ]),
                 'mode' => 'retain', 'reviewed' => '1',
-            ])->assertSessionHas('success', "Imported 1 image for 1 product. Skipped duplicate images: product {$duplicate->id}: 01.png. Product visibility was enabled. Review their appearance and licences.");
+            ])->assertSessionHas('success', "Imported 1 image for 1 product. Reused existing images: product {$duplicate->id}: 01.png. Product visibility was enabled. Review their appearance and licences.");
 
         $this->assertSame('products/current.png', $duplicate->fresh()->image_path);
-        $this->assertFalse($duplicate->fresh()->is_active);
+        $this->assertTrue($duplicate->fresh()->is_active);
         $this->assertTrue($other->fresh()->is_active);
+        $this->get(route('products.show', $duplicate))->assertOk()->assertSee('/storage/products/current.png', false);
         $disk->assertExists($other->fresh()->image_path);
         $disk->assertCount('products', 2);
+    }
+
+    public function test_zip_import_reuses_images_for_a_full_product_without_adding_copies(): void
+    {
+        $disk = Storage::fake('public');
+        $gallery = ['products/one.png', 'products/two.png', 'products/three.png'];
+        $product = Product::query()->create([
+            ...$this->productData(), 'image_path' => 'products/main.png', 'gallery_image_paths' => $gallery, 'is_active' => false,
+        ]);
+        $disk->put('products/main.png', $this->batchImage(1));
+        foreach ($gallery as $index => $path) {
+            $disk->put($path, $this->batchImage($index + 2));
+        }
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+                'archive' => $this->batchZip([
+                    "product-{$product->id}/01.png" => $this->batchImage(3),
+                    "product-{$product->id}/02.png" => $this->batchImage(5),
+                ]),
+                'mode' => 'retain', 'reviewed' => '1',
+            ])->assertSessionHas('success', "No new images were imported. Reused existing images: product {$product->id}: 01.png. Skipped images because of the four-image limit: product {$product->id}: 02.png. Product visibility was enabled. Review their appearance and licences.");
+
+        $product->refresh();
+        $this->assertTrue($product->is_active);
+        $this->assertSame('products/main.png', $product->image_path);
+        $this->assertSame($gallery, $product->gallery_image_paths);
+        $disk->assertCount('products', 4);
+        $this->get(route('products.show', $product))->assertOk()
+            ->assertSee('/storage/products/main.png', false)
+            ->assertSee('/storage/products/two.png', false);
+    }
+
+    public function test_zip_import_reuses_existing_images_for_ten_products(): void
+    {
+        $disk = Storage::fake('public');
+        $data = $this->productData();
+        $entries = [];
+        $products = collect(range(1, 10))->map(function (int $number) use ($data, $disk, &$entries): Product {
+            $main = "products/reused-{$number}-main.png";
+            $gallery = "products/reused-{$number}-gallery.png";
+            $product = Product::query()->create([
+                ...$data, 'name' => "Reused product {$number}", 'is_active' => false,
+                'image_path' => $main, 'gallery_image_paths' => [$gallery],
+            ]);
+            $disk->put($main, $this->batchImage(1));
+            $disk->put($gallery, $this->batchImage(2));
+            $entries["product-{$product->id}/01.png"] = $this->batchImage(1);
+            $entries["product-{$product->id}/02.png"] = $this->batchImage(2);
+
+            return $product;
+        });
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $data['category_id']), [
+                'archive' => $this->batchZip($entries), 'mode' => 'retain', 'reviewed' => '1',
+            ])->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'No new images were imported. Reused existing images:'));
+
+        foreach ($products as $product) {
+            $product->refresh();
+            $this->assertTrue($product->is_active);
+            $this->assertCount(1, $product->gallery_image_paths);
+            $this->get(route('products.show', $product))->assertOk()
+                ->assertSee('/storage/'.$product->image_path, false)
+                ->assertSee('/storage/'.$product->gallery_image_paths[0], false);
+        }
+        $disk->assertCount('products', 20);
+    }
+
+    public function test_reused_images_do_not_make_a_hidden_category_public(): void
+    {
+        $disk = Storage::fake('public');
+        $product = Product::query()->create([
+            ...$this->productData(), 'image_path' => 'products/current.png', 'is_active' => false,
+        ]);
+        $product->category->update(['is_active' => false]);
+        $disk->put('products/current.png', $this->batchImage(1));
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+                'archive' => $this->batchZip(["product-{$product->id}/01.png" => $this->batchImage(1)]),
+                'mode' => 'retain', 'reviewed' => '1',
+            ])->assertSessionHas('success', "No new images were imported. Reused existing images: product {$product->id}: 01.png. Product visibility was enabled, but this category is hidden, so its products remain hidden. Review their appearance and licences.");
+
+        $this->assertTrue($product->fresh()->is_active);
+        $this->assertFalse($product->category->fresh()->is_active);
+        $disk->assertCount('products', 1);
+        $this->get(route('products.show', $product))->assertNotFound();
+    }
+
+    public function test_unreadable_images_for_a_full_product_do_not_block_other_products(): void
+    {
+        $disk = Storage::fake('public');
+        $data = $this->productData();
+        $full = Product::query()->create([
+            ...$data, 'name' => 'Unavailable images', 'image_path' => 'products/missing-main.png', 'is_active' => false,
+            'gallery_image_paths' => ['products/missing-one.png', 'products/missing-two.png', 'products/missing-three.png'],
+        ]);
+        $other = Product::query()->create([...$data, 'name' => 'Valid images', 'is_active' => false]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $data['category_id']), [
+                'archive' => $this->batchZip([
+                    "product-{$full->id}/01.png" => $this->batchImage(1),
+                    "product-{$other->id}/01.png" => $this->batchImage(2),
+                ]),
+                'mode' => 'retain', 'reviewed' => '1',
+            ])->assertSessionHas('success', "Imported 1 image for 1 product. Skipped images because of the four-image limit: product {$full->id}: 01.png. Existing image files could not be read for products: {$full->id}. Check their images. Product visibility was enabled. Review their appearance and licences.");
+
+        $this->assertFalse($full->fresh()->is_active);
+        $this->assertTrue($other->fresh()->is_active);
+        $disk->assertExists($other->fresh()->image_path);
+        $disk->assertCount('products', 1);
     }
 
     public function test_zip_import_reports_when_all_images_are_skipped_for_full_products(): void
     {
         $disk = Storage::fake('public');
         $product = Product::query()->create([
-            ...$this->productData(), 'image_url' => 'https://example.com/image.jpg',
+            ...$this->productData(), 'image_url' => 'https://example.com/image.jpg', 'is_active' => false,
             'gallery_image_paths' => ['products/one.jpg', 'products/two.jpg', 'products/three.jpg'],
         ]);
+        foreach (['products/one.jpg', 'products/two.jpg', 'products/three.jpg'] as $index => $path) {
+            $disk->put($path, $this->batchImage($index + 2));
+        }
 
         $this->actingAs(User::factory()->create(['is_admin' => true]))
             ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
@@ -371,8 +493,9 @@ class ProductCompletenessTest extends TestCase
             ->assertSessionMissing('success');
 
         $this->assertSame('https://example.com/image.jpg', $product->fresh()->image_url);
+        $this->assertFalse($product->fresh()->is_active);
         $this->assertSame(['products/one.jpg', 'products/two.jpg', 'products/three.jpg'], $product->fresh()->gallery_image_paths);
-        $disk->assertDirectoryEmpty('products');
+        $disk->assertCount('products', 3);
     }
 
     public function test_zip_import_fills_a_missing_featured_image_without_replacing_the_gallery(): void
@@ -391,7 +514,7 @@ class ProductCompletenessTest extends TestCase
                     "product-{$product->id}/02.png" => $this->batchImage(2),
                 ]),
                 'mode' => 'retain', 'reviewed' => '1',
-            ])->assertSessionHas('success', "Imported 1 image for 1 product. Skipped duplicate images: product {$product->id}: 02.png. Product visibility was enabled. Review their appearance and licences.");
+            ])->assertSessionHas('success', "Imported 1 image for 1 product. Reused existing images: product {$product->id}: 02.png. Product visibility was enabled. Review their appearance and licences.");
 
         $product->refresh();
         $this->assertSame($gallery, $product->gallery_image_paths);

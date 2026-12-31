@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\UnableToReadFile;
 use RuntimeException;
 use Throwable;
 use ZipArchive;
@@ -50,9 +51,12 @@ class BulkProductImageImportController extends Controller
                 }
 
                 $importedProductIds = [];
+                $visibilityEnabledProductIds = [];
                 $importedImageCount = 0;
                 $skippedImages = [];
                 $duplicateImages = [];
+                $reusedImages = [];
+                $unreadableProductIds = [];
                 foreach ($images as $id => $files) {
                     $product = $products->get($id);
                     $existingGallery = $product->gallery_image_paths ?? [];
@@ -60,35 +64,50 @@ class BulkProductImageImportController extends Controller
                     $availableSlots = $data['mode'] === 'retain'
                         ? max(0, Product::MAX_IMAGES - \count($existingGallery) - (int) $hasMain)
                         : Product::MAX_IMAGES;
-                    if ($availableSlots === 0) {
-                        foreach ($files as $position => $file) {
-                            $skippedImages[$id][] = \sprintf('%02d.%s', $position, $file['extension']);
-                        }
-
-                        continue;
-                    }
-
-                    if ($data['mode'] === 'retain' && $product->image_url) {
+                    if ($data['mode'] === 'retain' && $product->image_url && $availableSlots > 0) {
                         throw ValidationException::withMessages(['archive' => "Product {$id} has an external image that cannot be checked for duplicates. Replace its images or edit it first."]);
                     }
 
-                    $seenHashes = [];
+                    $existingHashes = [];
                     if ($data['mode'] === 'retain') {
                         foreach (array_filter([$product->image_path, ...$existingGallery]) as $path) {
-                            $stream = Storage::disk('public')->readStream($path);
-                            if ($stream === false) {
+                            try {
+                                $stream = Storage::disk('public')->readStream($path);
+                            } catch (UnableToReadFile $exception) {
+                                if ($availableSlots > 0) {
+                                    throw $exception;
+                                }
+                                report($exception);
+                                $unreadableProductIds[$id] = $id;
+
+                                continue;
+                            }
+                            if (! \is_resource($stream)) {
+                                if ($availableSlots === 0) {
+                                    $unreadableProductIds[$id] = $id;
+
+                                    continue;
+                                }
                                 throw new RuntimeException("Cannot read an existing image for product {$id}.");
                             }
                             $hash = hash_init('sha256');
                             hash_update_stream($hash, $stream);
                             fclose($stream);
-                            $seenHashes[hash_final($hash)] = true;
+                            $existingHashes[hash_final($hash)] = true;
                         }
                     }
 
                     $paths = [];
+                    $seenHashes = [];
+                    $reusedExistingImage = false;
                     foreach ($files as $position => $file) {
                         $filename = \sprintf('%02d.%s', $position, $file['extension']);
+                        if (isset($existingHashes[$file['hash']]) || isset($existingHashes[$file['original_hash']])) {
+                            $reusedImages[$id][] = $filename;
+                            $reusedExistingImage = true;
+
+                            continue;
+                        }
                         if (isset($seenHashes[$file['hash']]) || isset($seenHashes[$file['original_hash']])) {
                             $duplicateImages[$id][] = $filename;
 
@@ -109,30 +128,36 @@ class BulkProductImageImportController extends Controller
                         $paths[] = $path;
                     }
 
-                    if ($paths === []) {
+                    if ($paths === [] && ! $reusedExistingImage) {
                         continue;
                     }
-                    $importedImageCount += \count($paths);
-                    if ($data['mode'] === 'replace') {
-                        $product->image_path = array_shift($paths);
-                        $product->image_url = null;
-                        $product->gallery_image_paths = $paths ?: null;
-                    } else {
-                        if (! $hasMain) {
+                    if ($paths !== []) {
+                        $importedImageCount += \count($paths);
+                        if ($data['mode'] === 'replace') {
                             $product->image_path = array_shift($paths);
+                            $product->image_url = null;
+                            $product->gallery_image_paths = $paths ?: null;
+                        } else {
+                            if (! $hasMain) {
+                                $product->image_path = array_shift($paths);
+                            }
+                            $product->gallery_image_paths = [...$existingGallery, ...$paths] ?: null;
                         }
-                        $product->gallery_image_paths = [...$existingGallery, ...$paths] ?: null;
+                        $importedProductIds[] = $id;
                     }
                     $product->is_active = true;
                     $product->save();
-                    $importedProductIds[] = $id;
+                    $visibilityEnabledProductIds[] = $id;
                 }
 
                 return [
                     'product_ids' => $importedProductIds,
+                    'visibility_enabled_product_ids' => $visibilityEnabledProductIds,
                     'image_count' => $importedImageCount,
                     'skipped_images' => $skippedImages,
                     'duplicate_images' => $duplicateImages,
+                    'reused_images' => $reusedImages,
+                    'unreadable_product_ids' => array_values($unreadableProductIds),
                     'category_active' => Category::query()->findOrFail($category->id)->is_active,
                 ];
             });
@@ -147,9 +172,12 @@ class BulkProductImageImportController extends Controller
             'admin_id' => $request->user()->id,
             'category_id' => $category->id,
             'product_ids' => $result['product_ids'],
+            'visibility_enabled_product_ids' => $result['visibility_enabled_product_ids'],
             'image_count' => $result['image_count'],
             'skipped_images' => $result['skipped_images'],
             'duplicate_images' => $result['duplicate_images'],
+            'reused_images' => $result['reused_images'],
+            'unreadable_product_ids' => $result['unreadable_product_ids'],
             'mode' => $data['mode'],
         ]);
 
@@ -171,9 +199,22 @@ class BulkProductImageImportController extends Controller
             $duplicateMessage = ' Skipped duplicate images: '.implode('; ', $duplicates).'.';
         }
 
-        if ($result['image_count'] === 0) {
+        $reusedMessage = '';
+        if ($result['reused_images'] !== []) {
+            $reused = [];
+            foreach ($result['reused_images'] as $id => $filenames) {
+                $reused[] = "product {$id}: ".implode(', ', $filenames);
+            }
+            $reusedMessage = ' Reused existing images: '.implode('; ', $reused).'.';
+        }
+
+        $unreadableMessage = $result['unreadable_product_ids'] === []
+            ? ''
+            : ' Existing image files could not be read for products: '.implode(', ', $result['unreadable_product_ids']).'. Check their images.';
+
+        if ($result['visibility_enabled_product_ids'] === []) {
             return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
-                ->with('error', 'No images were imported.'.$duplicateMessage.$skippedMessage);
+                ->with('error', 'No images were imported.'.$duplicateMessage.$skippedMessage.$unreadableMessage);
         }
 
         $productCount = \count($result['product_ids']);
@@ -182,8 +223,12 @@ class BulkProductImageImportController extends Controller
             ? ' Product visibility was enabled.'
             : ' Product visibility was enabled, but this category is hidden, so its products remain hidden.';
 
+        $importMessage = $imageCount === 0
+            ? 'No new images were imported.'
+            : "Imported {$imageCount} ".Str::plural('image', $imageCount)." for {$productCount} ".Str::plural('product', $productCount).'.';
+
         return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
-            ->with('success', "Imported {$imageCount} ".Str::plural('image', $imageCount)." for {$productCount} ".Str::plural('product', $productCount).".{$duplicateMessage}{$skippedMessage}{$visibilityMessage} Review their appearance and licences.");
+            ->with('success', "{$importMessage}{$reusedMessage}{$duplicateMessage}{$skippedMessage}{$unreadableMessage}{$visibilityMessage} Review their appearance and licences.");
     }
 
     private function readArchive(ZipArchive $zip): array
