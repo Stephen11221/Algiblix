@@ -6,25 +6,47 @@ if (search) {
     const status = search.querySelector('[data-search-status]');
     const output = search.querySelector('[data-search-prompt]');
 
-    selectAll.addEventListener('change', () => {
-        choices.forEach((choice, index) => { choice.checked = selectAll.checked && index < 60; });
-        status.textContent = selectAll.checked && choices.length > 60 ? 'Selected the first 60 products.' : '';
-    });
-
-    search.querySelector('[data-prepare-search]').addEventListener('click', () => {
+    const updatePrompt = () => {
         const selected = choices.filter((choice) => choice.checked);
+        const firstBatch = choices.slice(0, 60);
+        const checkedInBatch = firstBatch.filter((choice) => choice.checked).length;
+        selectAll.checked = firstBatch.length > 0 && checkedInBatch === firstBatch.length;
+        selectAll.indeterminate = checkedInBatch > 0 && checkedInBatch < firstBatch.length;
+
         if (selected.length === 0 || selected.length > 60) {
-            status.textContent = 'Select between 1 and 60 products.';
-            return;
+            output.value = '';
+            status.textContent = `${selected.length} products selected. Select between 1 and 60 products.`;
+            return false;
         }
         const details = selected.map((choice) => {
             const form = document.querySelector(`[data-product-id="${choice.dataset.searchProduct}"]`);
             const value = (name) => form.elements.namedItem(name).value.trim();
             return `Product ID: ${choice.dataset.searchProduct}\nName: ${value('name')}\nSKU: ${value('sku')}\nBrand: ${value('brand')}\nModel: ${value('model_number')}\nSpecifications: ${value('specifications')}`;
         });
-        output.value = `Find four accurate, legally reusable images for each product below. Verify the exact model and avoid promotional banners and watermarks. Do not invent a match; report unavailable images instead. Include source and licence information in manifest.csv. Create a ZIP no larger than 2 MB with images at the root paths product-ID/01.jpg, product-ID/02.jpg, product-ID/03.jpg and product-ID/04.jpg (PNG or WebP may be used). Replace ID with the numeric product ID exactly. Do not add any other folders. Provide the ZIP for download, or explicitly say if you cannot create it.\n\n${details.join('\n\n')}`;
-        status.textContent = `Prompt ready for ${selected.length} products. Copy it and review all results before importing.`;
-        output.focus();
-        output.select();
+        output.value = `Find four accurate, legally reusable images for each of the ${selected.length} ${selected.length === 1 ? 'product' : 'products'} below (up to ${selected.length * 4} images total). Verify the exact model and avoid promotional banners and watermarks. Do not invent a match; report unavailable images instead. Include source and licence information in manifest.csv. Create a ZIP no larger than 2 MB with images at the root paths product-ID/01.jpg, product-ID/02.jpg, product-ID/03.jpg and product-ID/04.jpg (PNG or WebP may be used). Replace ID with the numeric product ID exactly. Do not add any other folders. Provide the ZIP for download, or explicitly say if you cannot create it.\n\n${details.join('\n\n')}`;
+        status.textContent = `${selected.length} ${selected.length === 1 ? 'product' : 'products'} selected. Review all results before importing.`;
+        return true;
+    };
+
+    selectAll.addEventListener('change', () => {
+        choices.forEach((choice, index) => { choice.checked = selectAll.checked && index < 60; });
+        updatePrompt();
     });
+
+    choices.forEach((choice) => {
+        choice.addEventListener('change', updatePrompt);
+        const form = document.querySelector(`[data-product-id="${choice.dataset.searchProduct}"]`);
+        form.addEventListener('input', () => {
+            if (choice.checked) updatePrompt();
+        });
+    });
+
+    search.querySelector('[data-prepare-search]').addEventListener('click', () => {
+        if (updatePrompt()) {
+            output.focus();
+            output.select();
+        }
+    });
+
+    updatePrompt();
 }

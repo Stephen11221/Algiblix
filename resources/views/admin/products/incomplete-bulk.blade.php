@@ -16,10 +16,10 @@
 
     <section class="admin-panel admin-edit-form" data-image-search>
         <h2>Search for product images with AI</h2>
-        <p>Select up to 60 products below, then prepare a prompt to copy into ChatGPT. Check every image and its licence before importing; AI can make mistakes. Product details are shared only when you paste them into ChatGPT.</p>
+        <p>Select up to 60 products below. The prompt updates automatically and can be copied into ChatGPT. Check every image and its licence before importing; AI can make mistakes. Product details are shared only when you paste them into ChatGPT.</p>
         <div class="admin-toolbar">
             <label class="admin-check"><input type="checkbox" data-select-search-products><span>Select first 60 products</span></label>
-            <button type="button" class="admin-button admin-button--light" data-prepare-search>Prepare prompt</button>
+            <button type="button" class="admin-button admin-button--light" data-prepare-search>Select prompt to copy</button>
             <a class="admin-button admin-button--light" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a>
             <span data-search-status role="status" aria-live="polite"></span>
         </div>
