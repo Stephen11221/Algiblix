@@ -19,6 +19,8 @@ use ZipArchive;
 
 class BulkProductImageImportController extends Controller
 {
+    private const MAX_ARCHIVE_FILES = 301;
+
     public function store(Request $request, Category $category): RedirectResponse
     {
         $data = $request->validate([
@@ -121,10 +123,11 @@ class BulkProductImageImportController extends Controller
 
     private function readArchive(ZipArchive $zip): array
     {
-        if ($zip->numFiles > 301) {
+        if ($zip->numFiles > self::MAX_ARCHIVE_FILES * 2) {
             throw ValidationException::withMessages(['archive' => 'The ZIP contains too many entries.']);
         }
         $images = [];
+        $fileCount = 0;
         $totalBytes = 0;
         $seenHashes = [];
         for ($index = 0; $index < $zip->numFiles; $index++) {
@@ -135,6 +138,9 @@ class BulkProductImageImportController extends Controller
             $name = $entry['name'];
             if (preg_match('/^product-[1-9][0-9]*\\/$/D', $name)) {
                 continue;
+            }
+            if (++$fileCount > self::MAX_ARCHIVE_FILES) {
+                throw ValidationException::withMessages(['archive' => 'The ZIP contains too many files.']);
             }
             if ($name === 'manifest.csv' && $entry['size'] <= 65536) {
                 continue;
@@ -199,8 +205,8 @@ class BulkProductImageImportController extends Controller
             $seenHashes[$id][$hash] = true;
             $images[$id][$position] = ['contents' => $contents, 'extension' => $extension, 'hash' => $hash, 'original_hash' => $originalHash];
         }
-        if ($images === [] || \count($images) > 60) {
-            throw ValidationException::withMessages(['archive' => 'The ZIP must contain images for 1 to 60 products.']);
+        if ($images === []) {
+            throw ValidationException::withMessages(['archive' => 'The ZIP contains no product images. Use product-ID/01.jpg (PNG or WebP also accepted).']);
         }
         foreach ($images as $id => &$files) {
             ksort($files);

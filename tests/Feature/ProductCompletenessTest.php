@@ -45,11 +45,11 @@ class ProductCompletenessTest extends TestCase
         $disk->assertCount('products', 40);
     }
 
-    public function test_zip_import_accepts_sixty_products_and_rejects_more(): void
+    public function test_zip_import_accepts_sixty_products(): void
     {
         Storage::fake('public');
         $data = $this->productData();
-        $products = collect(range(1, 61))->map(fn (int $number) => Product::query()->create([
+        $products = collect(range(1, 60))->map(fn (int $number) => Product::query()->create([
             ...$data, 'name' => "Capacity product {$number}",
         ]));
         $entries = [];
@@ -61,13 +61,62 @@ class ProductCompletenessTest extends TestCase
         $url = route('admin.products.incomplete.bulk.images', $data['category_id']);
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $this->post($url, ['archive' => $this->batchZip($entries), 'mode' => 'replace', 'reviewed' => '1'])
-            ->assertSessionHasErrors('archive');
-        $this->assertNull($products->first()->fresh()->image_path);
-        $entries = array_slice($entries, 0, 240, true);
-        $this->post($url, ['archive' => $this->batchZip($entries), 'mode' => 'replace', 'reviewed' => '1'])
             ->assertSessionHas('success');
         Storage::disk('public')->assertCount('products', 240);
-        $this->assertNull($products->last()->fresh()->image_path);
+        $this->assertNotNull($products->last()->fresh()->image_path);
+    }
+
+    public function test_zip_import_accepts_more_than_sixty_products_with_folder_entries(): void
+    {
+        $disk = Storage::fake('public');
+        $data = $this->productData();
+        $products = collect(range(1, 61))->map(fn (int $number) => Product::query()->create([
+            ...$data, 'name' => "Large batch product {$number}",
+        ]));
+        $entries = [];
+        foreach ($products as $product) {
+            $entries["product-{$product->id}/"] = '';
+            foreach (range(1, 4) as $position) {
+                $entries["product-{$product->id}/0{$position}.png"] = $this->batchImage($position);
+            }
+        }
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $data['category_id']), [
+                'archive' => $this->batchZip($entries), 'mode' => 'replace', 'reviewed' => '1',
+            ])->assertSessionHas('success');
+
+        foreach ($products as $product) {
+            $product->refresh();
+            $this->assertCount(3, $product->gallery_image_paths);
+            $disk->assertExists([$product->image_path, ...$product->gallery_image_paths]);
+        }
+        $disk->assertCount('products', 244);
+    }
+
+    public function test_zip_import_rejects_archives_without_images_or_with_too_many_entries(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $url = route('admin.products.incomplete.bulk.images', $product->category_id);
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        $this->post($url, ['archive' => $this->batchZip(['manifest.csv' => 'Product ID']), 'mode' => 'replace', 'reviewed' => '1'])
+            ->assertSessionHasErrors(['archive' => 'The ZIP contains no product images. Use product-ID/01.jpg (PNG or WebP also accepted).']);
+
+        $entries = [];
+        foreach (range(1, 302) as $id) {
+            $entries["product-{$id}/01.png"] = $this->batchImage(1);
+        }
+        $this->post($url, ['archive' => $this->batchZip($entries), 'mode' => 'replace', 'reviewed' => '1'])
+            ->assertSessionHasErrors(['archive' => 'The ZIP contains too many files.']);
+
+        $directories = [];
+        foreach (range(1, 603) as $id) {
+            $directories["product-{$id}/"] = '';
+        }
+        $this->post($url, ['archive' => $this->batchZip($directories), 'mode' => 'replace', 'reviewed' => '1'])
+            ->assertSessionHasErrors(['archive' => 'The ZIP contains too many entries.']);
+        $this->assertNull($product->fresh()->image_path);
     }
 
     public function test_zip_import_rejects_unsafe_or_unmatched_entries_without_changes(): void
