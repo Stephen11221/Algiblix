@@ -174,6 +174,96 @@ class ProductCompletenessTest extends TestCase
         $disk->assertExists('products/current.png');
     }
 
+    public function test_zip_import_fills_available_slots_and_reports_overflow_per_product(): void
+    {
+        $disk = Storage::fake('public');
+        $data = $this->productData();
+        $full = Product::query()->create([
+            ...$data, 'name' => 'Full product', 'image_path' => 'products/full-main.png',
+            'gallery_image_paths' => ['products/full-1.png', 'products/full-2.png', 'products/full-3.png'],
+        ]);
+        $partial = Product::query()->create([
+            ...$data, 'name' => 'Partial product', 'image_path' => 'products/partial-main.png',
+            'gallery_image_paths' => ['products/partial-gallery.png'],
+        ]);
+        $empty = Product::query()->create([...$data, 'name' => 'Empty product']);
+        $disk->put('products/partial-main.png', $this->batchImage(3));
+        $disk->put('products/partial-gallery.png', $this->batchImage(4));
+        $entries = [
+            "product-{$full->id}/01.png" => $this->batchImage(1),
+            "product-{$full->id}/02.png" => $this->batchImage(2),
+            "product-{$empty->id}/01.png" => $this->batchImage(1),
+        ];
+        foreach (range(1, 4) as $position) {
+            $entries["product-{$partial->id}/0{$position}.png"] = $this->batchImage($position);
+        }
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $data['category_id']), [
+                'archive' => $this->batchZip($entries), 'mode' => 'retain', 'reviewed' => '1',
+            ])
+            ->assertRedirect(route('admin.products.incomplete', ['category_id' => $data['category_id']]))
+            ->assertSessionHas('success', "Imported 3 images for 2 products. Skipped images because of the four-image limit: product {$full->id}: 01.png, 02.png; product {$partial->id}: 03.png, 04.png. Review their appearance and licences before publishing.");
+
+        $this->assertSame('products/full-main.png', $full->fresh()->image_path);
+        $this->assertSame(['products/full-1.png', 'products/full-2.png', 'products/full-3.png'], $full->fresh()->gallery_image_paths);
+        $partial->refresh();
+        $this->assertSame('products/partial-main.png', $partial->image_path);
+        $this->assertCount(3, $partial->gallery_image_paths);
+        $this->assertSame('products/partial-gallery.png', $partial->gallery_image_paths[0]);
+        foreach ([1, 2] as $position) {
+            $actual = imagecreatefromstring($disk->get($partial->gallery_image_paths[$position]));
+            $expected = imagecreatefromstring($this->batchImage($position));
+            $this->assertSame(imagecolorat($expected, 0, 0), imagecolorat($actual, 0, 0));
+        }
+        $disk->assertExists([$partial->gallery_image_paths[1], $partial->gallery_image_paths[2], $empty->fresh()->image_path]);
+        $disk->assertCount('products', 5);
+    }
+
+    public function test_zip_import_reports_when_all_images_are_skipped_for_full_products(): void
+    {
+        $disk = Storage::fake('public');
+        $product = Product::query()->create([
+            ...$this->productData(), 'image_url' => 'https://example.com/image.jpg',
+            'gallery_image_paths' => ['products/one.jpg', 'products/two.jpg', 'products/three.jpg'],
+        ]);
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+                'archive' => $this->batchZip(["product-{$product->id}/01.png" => $this->batchImage(1)]),
+                'mode' => 'retain', 'reviewed' => '1',
+            ])->assertSessionHas('error', "No images were imported. Skipped images because of the four-image limit: product {$product->id}: 01.png.")
+            ->assertSessionMissing('success');
+
+        $this->assertSame('https://example.com/image.jpg', $product->fresh()->image_url);
+        $this->assertSame(['products/one.jpg', 'products/two.jpg', 'products/three.jpg'], $product->fresh()->gallery_image_paths);
+        $disk->assertDirectoryEmpty('products');
+    }
+
+    public function test_zip_import_fills_a_missing_featured_image_without_replacing_the_gallery(): void
+    {
+        $disk = Storage::fake('public');
+        $gallery = ['products/one.png', 'products/two.png', 'products/three.png'];
+        $product = Product::query()->create([...$this->productData(), 'gallery_image_paths' => $gallery]);
+        foreach ($gallery as $index => $path) {
+            $disk->put($path, $this->batchImage($index + 2));
+        }
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+                'archive' => $this->batchZip([
+                    "product-{$product->id}/01.png" => $this->batchImage(1),
+                    "product-{$product->id}/02.png" => $this->batchImage(2),
+                ]),
+                'mode' => 'retain', 'reviewed' => '1',
+            ])->assertSessionHas('success', "Imported 1 image for 1 product. Skipped images because of the four-image limit: product {$product->id}: 02.png. Review their appearance and licences before publishing.");
+
+        $product->refresh();
+        $this->assertSame($gallery, $product->gallery_image_paths);
+        $disk->assertExists([$product->image_path, ...$gallery]);
+        $disk->assertCount('products', 4);
+    }
+
     public function test_zip_import_rejects_files_over_two_megabytes(): void
     {
         $product = Product::query()->create($this->productData());

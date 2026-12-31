@@ -42,19 +42,31 @@ class BulkProductImageImportController extends Controller
 
         $newPaths = [];
         try {
-            $count = DB::transaction(function () use ($category, $images, $data, &$newPaths): int {
+            $result = DB::transaction(function () use ($category, $images, $data, &$newPaths): array {
                 $products = Product::query()->where('category_id', $category->id)
                     ->whereKey(array_keys($images))->lockForUpdate()->get()->keyBy('id');
                 if ($products->count() !== \count($images)) {
                     throw ValidationException::withMessages(['archive' => 'One or more product IDs are missing, archived, or in another category. Nothing was imported.']);
                 }
 
+                $importedProductIds = [];
+                $importedImageCount = 0;
+                $skippedImages = [];
                 foreach ($images as $id => $files) {
                     $product = $products->get($id);
                     $existingGallery = $product->gallery_image_paths ?? [];
                     $hasMain = filled($product->image_path) || filled($product->image_url);
-                    if ($data['mode'] === 'retain' && \count($files) + \count($existingGallery) + (int) $hasMain > Product::MAX_IMAGES) {
-                        throw ValidationException::withMessages(['archive' => "Product {$id} would exceed the four-image limit. Nothing was imported."]);
+                    if ($data['mode'] === 'retain') {
+                        $availableSlots = max(0, Product::MAX_IMAGES - \count($existingGallery) - (int) $hasMain);
+                        if (\count($files) > $availableSlots) {
+                            foreach (\array_slice($files, $availableSlots, null, true) as $position => $file) {
+                                $skippedImages[$id][] = \sprintf('%02d.%s', $position, $file['extension']);
+                            }
+                            $files = \array_slice($files, 0, $availableSlots, true);
+                        }
+                        if ($files === []) {
+                            continue;
+                        }
                     }
 
                     if ($data['mode'] === 'retain' && $product->image_url) {
@@ -99,9 +111,15 @@ class BulkProductImageImportController extends Controller
                         $product->gallery_image_paths = [...$existingGallery, ...$paths] ?: null;
                     }
                     $product->save();
+                    $importedProductIds[] = $id;
+                    $importedImageCount += \count($files);
                 }
 
-                return $products->count();
+                return [
+                    'product_ids' => $importedProductIds,
+                    'image_count' => $importedImageCount,
+                    'skipped_images' => $skippedImages,
+                ];
             });
         } catch (Throwable $exception) {
             if ($newPaths !== [] && ! Storage::disk('public')->delete($newPaths)) {
@@ -110,15 +128,34 @@ class BulkProductImageImportController extends Controller
             throw $exception;
         }
 
-        Log::info('Product image ZIP imported.', [
+        Log::info('Product image ZIP processed.', [
             'admin_id' => $request->user()->id,
             'category_id' => $category->id,
-            'product_ids' => array_keys($images),
+            'product_ids' => $result['product_ids'],
+            'image_count' => $result['image_count'],
+            'skipped_images' => $result['skipped_images'],
             'mode' => $data['mode'],
         ]);
 
+        $skippedMessage = '';
+        if ($result['skipped_images'] !== []) {
+            $skipped = [];
+            foreach ($result['skipped_images'] as $id => $filenames) {
+                $skipped[] = "product {$id}: ".implode(', ', $filenames);
+            }
+            $skippedMessage = ' Skipped images because of the four-image limit: '.implode('; ', $skipped).'.';
+        }
+
+        if ($result['image_count'] === 0) {
+            return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
+                ->with('error', 'No images were imported.'.$skippedMessage);
+        }
+
+        $productCount = \count($result['product_ids']);
+        $imageCount = $result['image_count'];
+
         return redirect()->route('admin.products.incomplete', ['category_id' => $category->id])
-            ->with('success', "{$count} products received images. Review their appearance and licences before publishing.");
+            ->with('success', "Imported {$imageCount} ".Str::plural('image', $imageCount)." for {$productCount} ".Str::plural('product', $productCount).".{$skippedMessage} Review their appearance and licences before publishing.");
     }
 
     private function readArchive(ZipArchive $zip): array
