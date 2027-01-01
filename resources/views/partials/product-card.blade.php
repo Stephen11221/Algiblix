@@ -1,7 +1,6 @@
 @php
     $description = trim($product['description']);
     $details = $description !== '' ? $description : trim($product['specifications']);
-    $preview = \Illuminate\Support\Str::limit($details, 100, '…', preserveWords: true);
     $productUrl = route('products.show', $product['id']);
 @endphp
 <article class="product-card">
@@ -18,17 +17,14 @@
     <div class="product-card__info">
         <span class="product-card__category">{{ $product['category'] }}</span>
         <h3><a href="{{ $productUrl }}">{{ $product['name'] }}</a></h3>
-        @if ($preview !== $details)
+        @if ($details !== '')
             <details class="product-card__description">
                 <summary>
-                    <span class="product-card__preview">{{ $preview }}</span>
                     <span class="product-card__expand">{{ $description !== '' ? 'Read full description' : 'Read specifications' }}</span>
                     <span class="product-card__collapse">{{ $description !== '' ? 'Hide description' : 'Hide specifications' }}</span>
                 </summary>
                 <p>{{ $details }}</p>
             </details>
-        @elseif ($details !== '')
-            <p>{{ $details }}</p>
         @endif
         @include('partials.product-purchase', ['product' => $product])
     </div>

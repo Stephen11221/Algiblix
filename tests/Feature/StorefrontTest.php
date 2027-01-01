@@ -181,7 +181,7 @@ class StorefrontTest extends TestCase
         $this->get(route('products.show', 999999))->assertNotFound();
     }
 
-    public function test_catalog_card_discloses_the_full_description_after_a_short_preview(): void
+    public function test_catalog_card_discloses_the_full_description_without_a_preview(): void
     {
         $description = 'Replacement board for the HP ZBook. '.str_repeat('Check the part number before ordering. ', 8).'Ask about <board> compatibility.';
 
@@ -193,10 +193,10 @@ class StorefrontTest extends TestCase
         $this->get(route('catalog', ['q' => 'HP ProBook 440 G10']))
             ->assertOk()
             ->assertSee('No image available')
+            ->assertDontSee('Replacement board for the HP ZBook. Check the part number before ordering. Check the part number…')
             ->assertSeeInOrder([
                 '<details',
                 '<summary',
-                'Replacement board for the HP ZBook. Check the part number before ordering. Check the part number…',
                 'Read full description',
                 '</summary>',
                 e($description),
@@ -242,7 +242,13 @@ class StorefrontTest extends TestCase
             $this->get($url)
                 ->assertOk()
                 ->assertSee('/storage/products/elitebook-side.webp')
-                ->assertSee('32 GB memory with a 512 GB solid state drive.');
+                ->assertSeeInOrder([
+                    '<details class="product-card__description">',
+                    'Read specifications',
+                    '</summary>',
+                    '32 GB memory with a 512 GB solid state drive.',
+                    '</details>',
+                ], false);
         }
     }
 
