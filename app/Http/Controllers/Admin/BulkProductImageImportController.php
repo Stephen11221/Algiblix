@@ -100,8 +100,7 @@ class BulkProductImageImportController extends Controller
                     $paths = [];
                     $seenHashes = [];
                     $reusedExistingImage = false;
-                    foreach ($files as $position => $file) {
-                        $filename = \sprintf('%02d.%s', $position, $file['extension']);
+                    foreach ($files as $filename => $file) {
                         if (isset($existingHashes[$file['hash']]) || isset($existingHashes[$file['original_hash']])) {
                             $reusedImages[$id][] = $filename;
                             $reusedExistingImage = true;
@@ -254,16 +253,20 @@ class BulkProductImageImportController extends Controller
             if ($name === 'manifest.csv' && $entry['size'] <= 65536) {
                 continue;
             }
-            if (! preg_match('/^product-([1-9][0-9]*)\\/0([1-4])\\.(jpg|jpeg|png|webp)$/iD', $name, $match)) {
-                throw ValidationException::withMessages(['archive' => 'Use product-ID/01.jpg through 04.jpg, .png or .webp only.']);
+            if (! preg_match('~^product-([1-9][0-9]*)/([^/]+)\\.(jpg|jpeg|png|webp)$~iD', $name, $match)
+                || str_contains($match[2], '\\') || preg_match('/[\\x00-\\x1f\\x7f]/', $match[2])) {
+                throw ValidationException::withMessages(['archive' => 'Put JPG, PNG, or WebP images directly inside product-ID folders.']);
             }
             $id = (int) $match[1];
             if ((string) $id !== $match[1]) {
                 throw ValidationException::withMessages(['archive' => 'The ZIP contains an invalid product ID.']);
             }
-            $position = (int) $match[2];
-            if (isset($images[$id][$position])) {
-                throw ValidationException::withMessages(['archive' => "Product {$id} has a repeated image number."]);
+            $filename = $match[2].'.'.$match[3];
+            if (isset($images[$id][$filename])) {
+                throw ValidationException::withMessages(['archive' => "Product {$id} has a repeated image filename."]);
+            }
+            if (\count($images[$id] ?? []) >= Product::MAX_IMAGES) {
+                throw ValidationException::withMessages(['archive' => "Product {$id} has more than four images."]);
             }
             $size = $entry['size'];
             $totalBytes += $size;
@@ -308,17 +311,15 @@ class BulkProductImageImportController extends Controller
                 throw new RuntimeException('Could not process an image from the ZIP.');
             }
             $hash = hash('sha256', $contents);
-            $images[$id][$position] = ['contents' => $contents, 'extension' => $extension, 'hash' => $hash, 'original_hash' => $originalHash];
+            $images[$id][$filename] = ['contents' => $contents, 'extension' => $extension, 'hash' => $hash, 'original_hash' => $originalHash];
         }
         if ($images === []) {
-            throw ValidationException::withMessages(['archive' => 'The ZIP contains no product images. Use product-ID/01.jpg (PNG or WebP also accepted).']);
+            throw ValidationException::withMessages(['archive' => 'The ZIP contains no product images. Put images inside product-ID folders.']);
         }
-        foreach ($images as $id => &$files) {
-            ksort($files);
-            if (array_keys($files) !== range(1, \count($files))) {
-                throw ValidationException::withMessages(['archive' => "Product {$id} images must start at 01 without gaps."]);
-            }
+        foreach ($images as &$files) {
+            uksort($files, fn (string $first, string $second): int => strcmp(mb_strtolower($first), mb_strtolower($second)) ?: strcmp($first, $second));
         }
+        unset($files);
 
         return $images;
     }

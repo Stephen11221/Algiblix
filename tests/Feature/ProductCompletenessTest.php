@@ -66,6 +66,75 @@ class ProductCompletenessTest extends TestCase
         $this->assertNotNull($products->last()->fresh()->image_path);
     }
 
+    public function test_zip_import_sorts_arbitrary_image_names_within_each_product_folder(): void
+    {
+        $disk = Storage::fake('public');
+        $product = Product::query()->create($this->productData());
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+                'archive' => $this->batchZip([
+                    "product-{$product->id}/Z detail.png" => $this->batchImage(4),
+                    "product-{$product->id}/03.png" => $this->batchImage(3),
+                    "product-{$product->id}/Front view.png" => $this->batchImage(2),
+                    "product-{$product->id}/a.png" => $this->batchImage(1),
+                ]),
+                'mode' => 'replace', 'reviewed' => '1',
+            ])->assertSessionHas('success');
+
+        $product->refresh();
+        $paths = [$product->image_path, ...$product->gallery_image_paths];
+        foreach ([3, 1, 2, 4] as $index => $imageNumber) {
+            $actual = imagecreatefromstring($disk->get($paths[$index]));
+            $expected = imagecreatefromstring($this->batchImage($imageNumber));
+            $this->assertSame(imagecolorat($expected, 0, 0), imagecolorat($actual, 0, 0));
+        }
+    }
+
+    public function test_zip_import_rejects_more_than_four_images_per_product_without_changes(): void
+    {
+        $disk = Storage::fake('public');
+        $product = Product::query()->create($this->productData());
+        $entries = [];
+        foreach (range(1, 5) as $position) {
+            $entries["product-{$product->id}/image-{$position}.png"] = $this->batchImage($position);
+        }
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+                'archive' => $this->batchZip($entries), 'mode' => 'replace', 'reviewed' => '1',
+            ])->assertSessionHasErrors(['archive' => "Product {$product->id} has more than four images."]);
+
+        $this->assertNull($product->fresh()->image_path);
+        $disk->assertDirectoryEmpty('products');
+    }
+
+    public function test_zip_import_reports_original_filenames_for_reused_duplicate_and_skipped_images(): void
+    {
+        $disk = Storage::fake('public');
+        $product = Product::query()->create([
+            ...$this->productData(),
+            'image_path' => 'products/current.png',
+            'gallery_image_paths' => ['products/one.png', 'products/two.png'],
+        ]);
+        $disk->put('products/current.png', $this->batchImage(1));
+        $disk->put('products/one.png', $this->batchImage(4));
+        $disk->put('products/two.png', $this->batchImage(5));
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+                'archive' => $this->batchZip([
+                    "product-{$product->id}/top.png" => $this->batchImage(3),
+                    "product-{$product->id}/front.png" => $this->batchImage(1),
+                    "product-{$product->id}/side.png" => $this->batchImage(2),
+                    "product-{$product->id}/back.png" => $this->batchImage(2),
+                ]),
+                'mode' => 'retain', 'reviewed' => '1',
+            ])->assertSessionHas('success', "Imported 1 image for 1 product. Reused existing images: product {$product->id}: front.png. Skipped duplicate images: product {$product->id}: side.png. Skipped images because of the four-image limit: product {$product->id}: top.png. Product visibility was enabled. Review their appearance and licences.");
+
+        $this->assertCount(3, $product->fresh()->gallery_image_paths);
+    }
+
     public function test_zip_import_accepts_more_than_sixty_products_with_folder_entries(): void
     {
         $disk = Storage::fake('public');
@@ -101,7 +170,7 @@ class ProductCompletenessTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => true]));
 
         $this->post($url, ['archive' => $this->batchZip(['manifest.csv' => 'Product ID']), 'mode' => 'replace', 'reviewed' => '1'])
-            ->assertSessionHasErrors(['archive' => 'The ZIP contains no product images. Use product-ID/01.jpg (PNG or WebP also accepted).']);
+            ->assertSessionHasErrors(['archive' => 'The ZIP contains no product images. Put images inside product-ID folders.']);
 
         $entries = [];
         foreach (range(1, 302) as $id) {
@@ -128,7 +197,8 @@ class ProductCompletenessTest extends TestCase
         foreach ([
             ["product-{$product->id}/01.png" => $this->batchImage(1), '../escape.png' => $this->batchImage(2)],
             ["product-{$product->id}/01.png" => $this->batchImage(1), 'product-999999/01.png' => $this->batchImage(2)],
-            ["product-{$product->id}/01.png" => $this->batchImage(1), "product-{$product->id}/03.png" => $this->batchImage(2)],
+            ["product-{$product->id}/01.png" => $this->batchImage(1), "product-{$product->id}/nested/other.png" => $this->batchImage(2)],
+            ["product-{$product->id}/..\\escape.png" => $this->batchImage(2)],
             ["product-{$product->id}/01.png" => 'not an image'],
         ] as $entries) {
             $this->post($url, ['archive' => $this->batchZip($entries), 'mode' => 'replace', 'reviewed' => '1'])
