@@ -90,6 +90,101 @@ class AdminTest extends TestCase
         Storage::disk('public')->assertDirectoryEmpty('branding');
     }
 
+    public function test_admin_can_upload_replace_and_remove_store_favicon(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->makeAdmin());
+        $this->get(route('home'))->assertSee('<link rel="icon" href="'.asset('favicon.ico').'">', false);
+        $this->get(route('admin.branding.edit'))->assertSee('Store favicon');
+
+        $this->put(route('admin.branding.update'), [
+            'store_name' => 'Store',
+            'logo' => UploadedFile::fake()->image('logo.png'),
+            'favicon' => UploadedFile::fake()->image('icon.png', 32, 32),
+        ])->assertRedirect(route('admin.branding.edit'))->assertSessionHas('success');
+
+        $favicon = DB::table('settings')->where('key', 'store_favicon_path')->value('value');
+        $logo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
+        Storage::disk('public')->assertExists($favicon);
+        $this->get(route('home'))->assertSee('<link rel="icon" href="'.Storage::disk('public')->url($favicon).'">', false);
+        $this->get(route('catalog'))->assertSee(Storage::disk('public')->url($favicon), false);
+        $this->get(route('admin.branding.edit'))->assertSee('Remove current favicon');
+
+        $this->put(route('admin.branding.update'), ['store_name' => 'Store'])
+            ->assertRedirect(route('admin.branding.edit'));
+        Storage::disk('public')->assertExists($favicon);
+        $this->assertDatabaseHas('settings', ['key' => 'store_favicon_path', 'value' => $favicon]);
+
+        $png = UploadedFile::fake()->image('icon.png', 16, 16)->getContent();
+        $ico = pack('vvv', 0, 1, 1).pack('CCCCvvVV', 16, 16, 0, 0, 1, 32, strlen($png), 22).$png;
+        $this->put(route('admin.branding.update'), [
+            'store_name' => 'Store',
+            'favicon' => UploadedFile::fake()->createWithContent('icon.ico', $ico),
+            'remove_favicon' => '1',
+        ])->assertRedirect(route('admin.branding.edit'))->assertSessionHas('success');
+
+        $newFavicon = DB::table('settings')->where('key', 'store_favicon_path')->value('value');
+        $this->assertNotSame($favicon, $newFavicon);
+        Storage::disk('public')->assertMissing($favicon);
+        Storage::disk('public')->assertExists($newFavicon);
+        $this->get(route('home'))->assertSee(Storage::disk('public')->url($newFavicon), false);
+
+        $this->put(route('admin.branding.update'), ['store_name' => 'Store', 'remove_favicon' => '1'])
+            ->assertRedirect(route('admin.branding.edit'));
+        Storage::disk('public')->assertMissing($newFavicon);
+        Storage::disk('public')->assertExists($logo);
+        $this->get(route('home'))->assertSee('<link rel="icon" href="'.asset('favicon.ico').'">', false);
+    }
+
+    public function test_store_branding_rejects_invalid_favicons_without_changing_existing_branding(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->makeAdmin());
+        $this->put(route('admin.branding.update'), [
+            'store_name' => 'Store',
+            'favicon' => UploadedFile::fake()->image('valid.png', 32, 32),
+        ])->assertSessionHas('success');
+        $favicon = DB::table('settings')->where('key', 'store_favicon_path')->value('value');
+
+        foreach ([
+            UploadedFile::fake()->create('icon.svg', 1, 'image/svg+xml'),
+            UploadedFile::fake()->image('icon.jpg', 32, 32),
+            UploadedFile::fake()->image('large.png', 1025, 32),
+            UploadedFile::fake()->image('heavy.png', 32, 32)->size(1025),
+        ] as $invalidFavicon) {
+            $this->from(route('admin.branding.edit'))->put(route('admin.branding.update'), [
+                'store_name' => 'Changed',
+                'favicon' => $invalidFavicon,
+            ])->assertSessionHasErrors('favicon');
+        }
+
+        $this->assertDatabaseHas('settings', ['key' => 'store_name', 'value' => 'Store']);
+        $this->assertDatabaseHas('settings', ['key' => 'store_favicon_path', 'value' => $favicon]);
+        Storage::disk('public')->assertExists($favicon);
+    }
+
+    public function test_failed_favicon_upload_cleans_up_new_logo_without_saving_changes(): void
+    {
+        $disk = Storage::fake('public');
+        $mock = \Mockery::mock($disk)->makePartial();
+        $calls = 0;
+        $mock->shouldReceive('putFileAs')->twice()->andReturnUsing(
+            function ($path, $file, $name, $options) use ($disk, &$calls) {
+                return ++$calls === 1 ? $disk->putFileAs($path, $file, $name, $options) : false;
+            },
+        );
+        Storage::set('public', $mock);
+
+        $this->actingAs($this->makeAdmin())->put(route('admin.branding.update'), [
+            'store_name' => 'Store',
+            'logo' => UploadedFile::fake()->image('logo.png'),
+            'favicon' => UploadedFile::fake()->image('icon.png', 32, 32),
+        ])->assertInternalServerError();
+
+        $disk->assertDirectoryEmpty('branding');
+        $this->assertDatabaseCount('settings', 0);
+    }
+
     public function test_admin_can_save_branding_without_a_name_when_a_logo_is_present(): void
     {
         Storage::fake('public');

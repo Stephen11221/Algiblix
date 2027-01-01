@@ -12,7 +12,7 @@
     <meta name="description" content="Shop computers, electronics and office supplies{{ $storeName !== '' ? ' from '.$storeName.',' : '' }} by Daromo General Supplies Ltd in Nairobi.">
     <meta name="theme-color" content="#151824">
     <title>{{ $pageTitle ? $pageTitle.($storeName !== '' ? ' | '.$storeName : '') : ($storeName !== '' ? $storeName.' | ' : '').'Tech and office supplies in Nairobi' }}</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <link rel="icon" href="{{ $storeFavicon }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
