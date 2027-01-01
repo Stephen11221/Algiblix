@@ -1,4 +1,37 @@
 const categoryMenu = document.querySelector('[data-category-menu]');
+const cartDrawer = document.querySelector('[data-cart-drawer]');
+const cartTrigger = document.querySelector('[data-cart-open]');
+
+if (cartDrawer && cartTrigger) {
+    const openCart = () => {
+        if (!cartDrawer.open) cartDrawer.showModal();
+        cartTrigger.setAttribute('aria-expanded', 'true');
+    };
+
+    const closeCart = () => {
+        if (cartDrawer.open) cartDrawer.close();
+    };
+
+    cartTrigger.addEventListener('click', (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+        event.preventDefault();
+        openCart();
+    });
+    cartDrawer.querySelector('[data-cart-close]')?.addEventListener('click', closeCart);
+    cartDrawer.addEventListener('click', (event) => {
+        if (event.target === cartDrawer) closeCart();
+    });
+    cartDrawer.addEventListener('close', () => {
+        cartTrigger.setAttribute('aria-expanded', 'false');
+
+        if (window.location.hash === '#cart') {
+            window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
+        }
+    });
+
+    if (window.location.hash === '#cart') openCart();
+}
 
 if (categoryMenu) {
     const categoryToggle = categoryMenu.querySelector('summary');
@@ -136,6 +169,7 @@ if (quoteForm) {
     const cartQuoteLink = document.querySelector('[data-quote-cart]');
     cartQuoteLink?.addEventListener('click', () => {
         appendQuoteItems(cartQuoteLink.dataset.quoteCart.split('\n'));
+        cartDrawer?.close();
     });
 
     quoteForm.addEventListener('submit', (event) => {

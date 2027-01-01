@@ -100,6 +100,28 @@ class StorefrontTest extends TestCase
             ->assertDontSee('Logitech MX Keys S');
     }
 
+    public function test_catalog_lists_the_ten_additional_seeded_products(): void
+    {
+        $this->assertDatabaseCount('products', 18);
+
+        $response = $this->get(route('catalog'))->assertOk();
+
+        foreach ([
+            'Lenovo ThinkPad X1 Carbon Gen 12',
+            'Dell XPS 13',
+            'ASUS ROG Zephyrus G14',
+            'Dell OptiPlex 7020 SFF',
+            'HP OMEN 40L Gaming Desktop',
+            'AMD Ryzen 7 7800X3D Processor',
+            'Samsung 990 PRO 2TB SSD',
+            'Logitech MX Master 3S',
+            'Samsung Galaxy S24',
+            'Anker 737 Power Bank',
+        ] as $productName) {
+            $response->assertSee($productName);
+        }
+    }
+
     public function test_product_cards_link_to_a_public_detail_page_with_purchase_actions(): void
     {
         $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
@@ -110,7 +132,7 @@ class StorefrontTest extends TestCase
         ]);
         $page = route('products.show', $product);
 
-        foreach ([route('home'), route('catalog')] as $storefront) {
+        foreach ([route('home'), route('catalog', ['q' => 'HP EliteBook 840 G11'])] as $storefront) {
             $this->get($storefront)->assertOk()
                 ->assertSee('href="'.$page.'" aria-label="View HP EliteBook 840 G11"', false)
                 ->assertSee('href="'.$page.'">HP EliteBook 840 G11</a>', false);
@@ -123,6 +145,7 @@ class StorefrontTest extends TestCase
             ->assertSee('/storage/products/elitebook-side.webp')
             ->assertSee('KSh 158,000')
             ->assertSee('Add to cart, HP EliteBook 840 G11')
+            ->assertSee('class="button button--cart product-card__add"', false)
             ->assertSee('Request a quote for HP EliteBook 840 G11');
 
         $this->from($page)->post(route('cart.store', $product))->assertRedirect($page.'#cart');
@@ -254,6 +277,21 @@ class StorefrontTest extends TestCase
         $this->delete(route('cart.destroy', $product))->assertRedirect($catalog.'#cart');
 
         $this->get($catalog)->assertSee('Your cart is empty.');
+    }
+
+    public function test_navbar_cart_control_renders_an_offcanvas_dialog_with_current_items(): void
+    {
+        $product = Product::query()->where('name', 'HP EliteBook 840 G11')->firstOrFail();
+
+        $this->withSession(['cart' => [$product->id => 2]])
+            ->get(route('catalog'))
+            ->assertOk()
+            ->assertSee('Cart (2)')
+            ->assertSee('data-cart-open aria-controls="cart" aria-haspopup="dialog" aria-expanded="false"', false)
+            ->assertSee('<dialog class="cart-drawer" id="cart"', false)
+            ->assertSee('aria-label="Close cart"', false)
+            ->assertSee('2 × HP EliteBook 840 G11', false)
+            ->assertSee('Subtotal KSh 316,000');
     }
 
     public function test_cart_rejects_invalid_quantities_and_updates_to_items_it_does_not_contain(): void

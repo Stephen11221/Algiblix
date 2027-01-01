@@ -64,7 +64,7 @@
             <a href="{{ route('home') }}#featured">Promoted products</a>
             <a href="{{ route('catalog') }}" @if ($isCatalog) aria-current="page" @endif>All products</a>
             <a class="site-nav__contact" href="#visit">Visit us</a>
-            <a class="site-nav__cart" href="#cart">Cart ({{ $cartItems->sum('quantity') }})</a>
+            <a class="site-nav__cart" href="#cart" data-cart-open aria-controls="cart" aria-haspopup="dialog" aria-expanded="false">Cart ({{ $cartItems->sum('quantity') }})</a>
         </nav>
     </header>
 

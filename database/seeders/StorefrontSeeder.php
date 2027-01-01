@@ -46,6 +46,16 @@ class StorefrontSeeder extends Seeder
             ['HP ProBook 440 G10', 'Intel Core i5 · 16GB RAM · 512GB SSD', 125000, 145000, 'photo-1588872657578-7efd1f1555ed', 'Save KSh 20,000', 'Laptops', false, true],
             ['Logitech Brio 4K', 'Ultra HD webcam · Auto light correction', 22000, null, 'photo-1593359677879-a4bb92f829d1', null, 'Peripherals', false, true],
             ['Anker Prime Power Bank', '27,650mAh · 250W fast charging', 25699, null, 'photo-1609091839311-d5365f9ff1c5', 'Best seller', 'Power & charging', false, true],
+            ['Lenovo ThinkPad X1 Carbon Gen 12', '14-inch business laptop · Intel Core Ultra 7 · 16GB RAM', 240000, 260000, 'photo-1496181133206-80ce9b88a853', null, 'Laptops', false, false],
+            ['Dell XPS 13', '13-inch InfinityEdge display · Intel Core Ultra 7 · 16GB RAM', 225000, 245000, 'photo-1517336714731-489689fd1ca8', null, 'Laptops', false, false],
+            ['ASUS ROG Zephyrus G14', '14-inch gaming laptop · Ryzen 9 · 32GB RAM · RTX graphics', 285000, 310000, 'photo-1588872657578-7efd1f1555ed', null, 'Laptops', false, false],
+            ['Dell OptiPlex 7020 SFF', 'Small form factor desktop · Intel Core i5 · 16GB RAM', 145000, null, 'photo-1527443224154-c4a3942d3acf', null, 'Computers', false, false],
+            ['HP OMEN 40L Gaming Desktop', 'Gaming desktop · Intel Core i7 · 32GB RAM', 310000, null, 'photo-1527443224154-c4a3942d3acf', null, 'Computers', false, false],
+            ['AMD Ryzen 7 7800X3D Processor', '8-core desktop processor · AM5 socket', 72000, 82000, 'photo-1591799264318-7e6ef8ddb7ea', null, 'Components', false, false],
+            ['Samsung 990 PRO 2TB SSD', 'NVMe M.2 solid state drive · PCIe 4.0', 45000, null, 'photo-1591799264318-7e6ef8ddb7ea', null, 'Components', false, false],
+            ['Logitech MX Master 3S', 'Wireless ergonomic mouse · 8K DPI · Graphite', 14500, null, 'photo-1587829741301-dc798b83add3', null, 'Peripherals', false, false],
+            ['Samsung Galaxy S24', '6.2-inch AMOLED display · 256GB storage', 109000, 125000, 'photo-1511707171634-5f897ff02aa9', null, 'Smartphones', false, false],
+            ['Anker 737 Power Bank', '24,000mAh capacity · 140W USB-C fast charging', 25000, null, 'photo-1609091839311-d5365f9ff1c5', null, 'Power & charging', false, false],
         ];
 
         foreach ($products as [$name, $description, $price, $compareAtPrice, $photo, $badge, $categoryName, $featured, $new]) {
