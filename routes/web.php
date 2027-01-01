@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ArchivedProductController;
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\BulkIncompleteProductController;
 use App\Http\Controllers\Admin\BulkProductImageImportController;
 use App\Http\Controllers\Admin\CatalogImportController;
@@ -31,6 +32,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware(['auth', 'admin'])->group(function () {
         Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::get('/branding', [BrandingController::class, 'edit'])->name('branding.edit');
+        Route::put('/branding', [BrandingController::class, 'update'])->name('branding.update');
         Route::resource('slides', HomepageSlideController::class)->except('show');
         Route::get('/products/incomplete', IncompleteProductController::class)->name('products.incomplete');
         Route::patch('/products/incomplete/{product}/publish', [ProductController::class, 'publishIncomplete'])->name('products.incomplete.publish');

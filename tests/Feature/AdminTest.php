@@ -12,6 +12,7 @@ use Database\Seeders\StorefrontSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -25,6 +26,68 @@ class AdminTest extends TestCase
         parent::setUp();
 
         $this->seed(StorefrontSeeder::class);
+    }
+
+    public function test_store_branding_requires_an_admin(): void
+    {
+        $this->get(route('admin.branding.edit'))->assertRedirect(route('admin.login'));
+        $this->put(route('admin.branding.update'), ['store_name' => 'New Store'])->assertRedirect(route('admin.login'));
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('admin.branding.edit'))->assertForbidden();
+        $this->put(route('admin.branding.update'), ['store_name' => 'New Store'])->assertForbidden();
+        $this->assertDatabaseCount('settings', 0);
+    }
+
+    public function test_admin_can_update_and_remove_store_branding(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->makeAdmin());
+        $this->get(route('admin.branding.edit'))->assertOk()->assertSee('Store name')->assertSee('Store logo');
+
+        $this->put(route('admin.branding.update'), [
+            'store_name' => 'New & Co',
+            'logo' => UploadedFile::fake()->image('logo.png'),
+        ])->assertRedirect(route('admin.branding.edit'))->assertSessionHas('success');
+
+        $logo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
+        Storage::disk('public')->assertExists($logo);
+        $this->assertDatabaseHas('settings', ['key' => 'store_name', 'value' => 'New & Co']);
+        $this->get(route('home'))->assertOk()
+            ->assertSee('New &amp; Co | Tech and office supplies', false)
+            ->assertSee(Storage::disk('public')->url($logo), false)
+            ->assertSee('data-store-name="New &amp; Co"', false);
+
+        $this->put(route('admin.branding.update'), ['store_name' => 'Renamed'])
+            ->assertRedirect(route('admin.branding.edit'));
+        Storage::disk('public')->assertExists($logo);
+
+        $this->put(route('admin.branding.update'), [
+            'store_name' => 'Renamed',
+            'logo' => UploadedFile::fake()->image('new-logo.png'),
+        ])->assertRedirect(route('admin.branding.edit'));
+        $newLogo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
+        Storage::disk('public')->assertMissing($logo);
+        Storage::disk('public')->assertExists($newLogo);
+
+        $this->put(route('admin.branding.update'), ['store_name' => 'Renamed', 'remove_logo' => '1'])
+            ->assertRedirect(route('admin.branding.edit'));
+        Storage::disk('public')->assertMissing($newLogo);
+        $this->get(route('home'))->assertSee('Renamed')->assertDontSee(Storage::disk('public')->url($newLogo), false);
+    }
+
+    public function test_store_branding_rejects_invalid_name_and_logo(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->makeAdmin())
+            ->from(route('admin.branding.edit'))
+            ->put(route('admin.branding.update'), [
+                'store_name' => '',
+                'logo' => UploadedFile::fake()->create('logo.svg', 1, 'image/svg+xml'),
+            ])->assertSessionHasErrors(['store_name', 'logo']);
+
+        $this->assertDatabaseCount('settings', 0);
+        Storage::disk('public')->assertDirectoryEmpty('branding');
     }
 
     public function test_admin_pages_require_an_admin_account(): void

@@ -145,7 +145,7 @@ if (quoteForm) {
 
     function quoteMessage() {
         return [
-            'Hello Agilix, I need a quote.',
+            `Hello ${quoteForm.dataset.storeName}, I need a quote.`,
             `Name: ${nameInput.value}`,
             `Company: ${companyInput.value}`,
             `Category: ${categoryInput.value}`,

@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+
+class BrandingController extends Controller
+{
+    public function edit(): View
+    {
+        $settings = DB::table('settings')->whereIn('key', ['store_name', 'store_logo_path'])->pluck('value', 'key');
+
+        return view('admin.branding', [
+            'storeName' => $settings['store_name'] ?? 'Agilix',
+            'logoPath' => $settings['store_logo_path'] ?? '',
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'store_name' => ['required', 'string', 'max:80'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
+            'remove_logo' => ['sometimes', 'boolean'],
+        ]);
+
+        $oldLogo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
+        $logoPath = $oldLogo ?? '';
+
+        if ($request->hasFile('logo')) {
+            $logoPath = $request->file('logo')->store('branding', 'public');
+
+            if ($logoPath === false) {
+                throw new RuntimeException('Unable to store the logo.');
+            }
+        } elseif ($request->boolean('remove_logo')) {
+            $logoPath = '';
+        }
+
+        DB::table('settings')->upsert([
+            ['key' => 'store_name', 'value' => $data['store_name']],
+            ['key' => 'store_logo_path', 'value' => $logoPath],
+        ], ['key'], ['value']);
+
+        if ($oldLogo && $oldLogo !== $logoPath && ! Storage::disk('public')->delete($oldLogo)) {
+            throw new RuntimeException('Unable to delete the previous logo.');
+        }
+
+        return redirect()->route('admin.branding.edit')->with('success', 'Store branding updated.');
+    }
+}

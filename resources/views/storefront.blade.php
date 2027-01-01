@@ -9,9 +9,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="refresh" content="60">
-    <meta name="description" content="Shop computers, electronics and office supplies from Agilix, by Daromo General Supplies Ltd in Nairobi.">
+    <meta name="description" content="Shop computers, electronics and office supplies from {{ $storeName }}, by Daromo General Supplies Ltd in Nairobi.">
     <meta name="theme-color" content="#151824">
-    <title>{{ $pageTitle ? $pageTitle.' | Agilix' : 'Agilix | Tech and office supplies in Nairobi' }}</title>
+    <title>{{ $pageTitle ? $pageTitle.' | '.$storeName : $storeName.' | Tech and office supplies in Nairobi' }}</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -27,8 +27,12 @@
     <header class="site-header">
         <div class="shell header-main">
             <a class="brand" href="{{ route('home') }}">
-                <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span>agilix<span class="brand__dot">.</span></span>
+                @if ($storeLogo)
+                    <img class="brand__logo" src="{{ $storeLogo }}" alt="">
+                @else
+                    <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                @endif
+                <span>{{ $storeName }}<span class="brand__dot">.</span></span>
             </a>
             <form class="search" action="{{ route('catalog') }}" role="search">
                 <label class="sr-only" for="storefront-search">Search products</label>
@@ -214,7 +218,7 @@
                     <p><a href="tel:+254711983355">+254 711 983 355</a><br><a href="mailto:azizkassim8@gmail.com">azizkassim8@gmail.com</a></p>
                     <a class="text-link" href="https://www.google.com/maps/search/?api=1&amp;query=Iconic+Business+Plaza+Moi+Avenue+Nairobi" target="_blank" rel="noopener">Open in Google Maps <span aria-hidden="true">↗</span></a>
                 </div>
-                <form class="quote-form" id="quote" action="{{ $whatsAppUrl }}" aria-labelledby="quote-title">
+                <form class="quote-form" id="quote" action="{{ $whatsAppUrl }}" aria-labelledby="quote-title" data-store-name="{{ $storeName }}">
                     <h2 id="quote-title">Request a quote</h2>
                     <div class="quote-form__row">
                         <div><label for="name">Your name</label><input id="name" required autocomplete="name"></div>
@@ -243,7 +247,7 @@
 
     <footer class="site-footer">
         <div class="shell footer-inner">
-            <span>&copy; {{ now()->year }} Daromo General Supplies Ltd, trading as Agilix</span>
+            <span>&copy; {{ now()->year }} Daromo General Supplies Ltd, trading as {{ $storeName }}</span>
             <a href="{{ $whatsAppUrl }}" target="_blank" rel="noopener">WhatsApp us <span aria-hidden="true">↗</span></a>
         </div>
     </footer>

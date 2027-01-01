@@ -8,6 +8,7 @@ use App\Models\Product;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class StorefrontController extends Controller
@@ -45,6 +46,7 @@ class StorefrontController extends Controller
             ]);
 
         $catalogProducts = null;
+        $branding = DB::table('settings')->whereIn('key', ['store_name', 'store_logo_path'])->pluck('value', 'key');
 
         if ($isCatalog) {
             $catalogProducts = (clone $products)
@@ -60,6 +62,8 @@ class StorefrontController extends Controller
 
         return view('storefront', [
             'isCatalog' => $isCatalog,
+            'storeName' => $branding['store_name'] ?? 'Agilix',
+            'storeLogo' => ! empty($branding['store_logo_path']) ? Storage::disk('public')->url($branding['store_logo_path']) : null,
             'selectedCategory' => $category,
             'activeCategory' => $categories->firstWhere('slug', $category),
             'search' => $search,
