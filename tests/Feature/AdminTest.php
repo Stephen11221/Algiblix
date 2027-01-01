@@ -82,12 +82,68 @@ class AdminTest extends TestCase
         $this->actingAs($this->makeAdmin())
             ->from(route('admin.branding.edit'))
             ->put(route('admin.branding.update'), [
-                'store_name' => '',
+                'store_name' => str_repeat('a', 81),
                 'logo' => UploadedFile::fake()->create('logo.svg', 1, 'image/svg+xml'),
             ])->assertSessionHasErrors(['store_name', 'logo']);
 
         $this->assertDatabaseCount('settings', 0);
         Storage::disk('public')->assertDirectoryEmpty('branding');
+    }
+
+    public function test_admin_can_save_branding_without_a_name_when_a_logo_is_present(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->makeAdmin());
+
+        $this->put(route('admin.branding.update'), [
+            'store_name' => '',
+            'logo' => UploadedFile::fake()->image('logo.png'),
+        ])->assertRedirect(route('admin.branding.edit'))->assertSessionHas('success');
+
+        $logo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
+        $this->assertDatabaseHas('settings', ['key' => 'store_name', 'value' => '']);
+        Storage::disk('public')->assertExists($logo);
+        $this->get(route('home'))->assertOk()
+            ->assertSee(Storage::disk('public')->url($logo), false)
+            ->assertSee('aria-label="Store home"', false)
+            ->assertSee('<title>Tech and office supplies in Nairobi</title>', false)
+            ->assertSee('data-store-name=""', false)
+            ->assertDontSee('class="brand__dot"', false)
+            ->assertDontSee('trading as');
+        $this->get(route('catalog'))->assertSee('<title>Catalog</title>', false);
+
+        $this->put(route('admin.branding.update'), ['store_name' => ''])
+            ->assertRedirect(route('admin.branding.edit'))->assertSessionHas('success');
+        Storage::disk('public')->assertExists($logo);
+    }
+
+    public function test_store_name_is_required_without_a_logo(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->makeAdmin());
+
+        $this->from(route('admin.branding.edit'))
+            ->put(route('admin.branding.update'), ['store_name' => ''])
+            ->assertSessionHasErrors('store_name');
+
+        $this->put(route('admin.branding.update'), [
+            'store_name' => 'Store',
+            'logo' => UploadedFile::fake()->image('logo.png'),
+        ])->assertRedirect(route('admin.branding.edit'));
+        $logo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
+
+        $this->from(route('admin.branding.edit'))
+            ->put(route('admin.branding.update'), ['store_name' => '', 'remove_logo' => '1'])
+            ->assertSessionHasErrors('store_name');
+        Storage::disk('public')->assertExists($logo);
+        $this->assertDatabaseHas('settings', ['key' => 'store_name', 'value' => 'Store']);
+
+        $this->put(route('admin.branding.update'), [
+            'store_name' => '',
+            'remove_logo' => '1',
+            'logo' => UploadedFile::fake()->image('replacement.png'),
+        ])->assertRedirect(route('admin.branding.edit'))->assertSessionHas('success');
+        Storage::disk('public')->assertMissing($logo);
     }
 
     public function test_admin_can_adjust_logo_size_and_keep_it_when_omitted(): void

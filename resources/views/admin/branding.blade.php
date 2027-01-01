@@ -14,7 +14,7 @@
         @csrf
         @method('PUT')
         <div class="admin-form-grid">
-            <label class="admin-field admin-field--wide">Store name <span>*</span><input name="store_name" value="{{ old('store_name', $storeName) }}" maxlength="80" required>@error('store_name')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
+            <label class="admin-field admin-field--wide">Store name <input name="store_name" value="{{ old('store_name', $storeName) }}" maxlength="80"><small class="admin-field-hint">Optional when a logo is uploaded; otherwise a store name is required.</small>@error('store_name')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
             <label class="admin-field">Logo size (%) <span>*</span><input name="logo_size" type="number" min="50" max="200" step="1" value="{{ old('logo_size', $logoSize) }}" required><small class="admin-field-hint">50–200%; 100% is the default. The logo may be limited on smaller screens.</small>@error('logo_size')<small class="admin-field-error">{{ $message }}</small>@enderror</label>
             <div class="admin-field admin-field--wide">
                 <label for="store-logo">Store logo</label>

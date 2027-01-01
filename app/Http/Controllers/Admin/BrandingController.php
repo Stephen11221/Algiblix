@@ -8,6 +8,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 
 class BrandingController extends Controller
@@ -25,14 +26,16 @@ class BrandingController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        $oldLogo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
+        $hasLogo = $request->hasFile('logo') || ($oldLogo && ! $request->boolean('remove_logo'));
+
         $data = $request->validate([
-            'store_name' => ['required', 'string', 'max:80'],
+            'store_name' => [Rule::requiredIf(! $hasLogo), 'nullable', 'string', 'max:80'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
             'logo_size' => ['sometimes', 'required', 'integer', 'min:50', 'max:200'],
             'remove_logo' => ['sometimes', 'boolean'],
         ]);
 
-        $oldLogo = DB::table('settings')->where('key', 'store_logo_path')->value('value');
         $logoPath = $oldLogo ?? '';
 
         if ($request->hasFile('logo')) {
@@ -46,7 +49,7 @@ class BrandingController extends Controller
         }
 
         $settings = [
-            ['key' => 'store_name', 'value' => $data['store_name']],
+            ['key' => 'store_name', 'value' => $data['store_name'] ?? ''],
             ['key' => 'store_logo_path', 'value' => $logoPath],
         ];
 

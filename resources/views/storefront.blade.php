@@ -9,9 +9,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="refresh" content="60">
-    <meta name="description" content="Shop computers, electronics and office supplies from {{ $storeName }}, by Daromo General Supplies Ltd in Nairobi.">
+    <meta name="description" content="Shop computers, electronics and office supplies{{ $storeName !== '' ? ' from '.$storeName.',' : '' }} by Daromo General Supplies Ltd in Nairobi.">
     <meta name="theme-color" content="#151824">
-    <title>{{ $pageTitle ? $pageTitle.' | '.$storeName : $storeName.' | Tech and office supplies in Nairobi' }}</title>
+    <title>{{ $pageTitle ? $pageTitle.($storeName !== '' ? ' | '.$storeName : '') : ($storeName !== '' ? $storeName.' | ' : '').'Tech and office supplies in Nairobi' }}</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -26,13 +26,15 @@
     </div>
     <header class="site-header">
         <div class="shell header-main">
-            <a class="brand" href="{{ route('home') }}">
+            <a class="brand" href="{{ route('home') }}" @if ($storeName === '') aria-label="Store home" @endif>
                 @if ($storeLogo)
                     <img class="brand__logo" src="{{ $storeLogo }}" alt="" style="--logo-scale: {{ $storeLogoSize / 100 }}">
                 @else
                     <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
                 @endif
-                <span>{{ $storeName }}<span class="brand__dot">.</span></span>
+                @if ($storeName !== '')
+                    <span>{{ $storeName }}<span class="brand__dot">.</span></span>
+                @endif
             </a>
             <form class="search" action="{{ route('catalog') }}" role="search">
                 <label class="sr-only" for="storefront-search">Search products</label>
@@ -248,7 +250,7 @@
 
     <footer class="site-footer">
         <div class="shell footer-inner">
-            <span>&copy; {{ now()->year }} Daromo General Supplies Ltd, trading as {{ $storeName }}</span>
+            <span>&copy; {{ now()->year }} Daromo General Supplies Ltd{{ $storeName !== '' ? ', trading as '.$storeName : '' }}</span>
             <a href="{{ $whatsAppUrl }}" target="_blank" rel="noopener">WhatsApp us <span aria-hidden="true">↗</span></a>
         </div>
     </footer>
