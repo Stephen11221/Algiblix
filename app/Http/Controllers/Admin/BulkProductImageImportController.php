@@ -15,12 +15,20 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use League\Flysystem\UnableToReadFile;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 use ZipArchive;
 
 class BulkProductImageImportController extends Controller
 {
     private const MAX_ARCHIVE_FILES = 301;
+
+    public function example(): BinaryFileResponse
+    {
+        return response()->download(resource_path('product-image-sample.zip'), 'product-image-sample.zip', [
+            'Content-Type' => 'application/zip',
+        ]);
+    }
 
     public function store(Request $request, Category $category): RedirectResponse
     {

@@ -31,6 +31,8 @@
     <form class="admin-panel admin-edit-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.products.incomplete.bulk.images', $category) }}" data-confirm="Import these reviewed images? The selected mode may replace existing images, and products receiving or reusing images may become public.">
         @csrf
         <h2>Import reviewed image ZIP</h2>
+        <a class="admin-button admin-button--light" href="{{ route('admin.products.incomplete.bulk.images.example') }}">Download example ZIP</a>
+        <p class="admin-field-hint">The example contains placeholder IDs and images. Read and remove its README, then replace the folders and pictures before uploading.</p>
         <p class="admin-field-hint">Maximum 2 MB and 301 files per ZIP, including the optional manifest; each image must be at most 6,000 × 6,000 pixels and 12 megapixels. Put up to four JPG, PNG or WebP images directly inside each product-ID folder; filenames may be chosen freely. Images are sorted alphabetically, ignoring case; the first is the main image when replacing. Existing matching images are reused without creating copies; unique images fill available slots in order and the rest are skipped. Products receiving or reusing images have visibility enabled and may become public. Hidden categories stay hidden; skipped products remain unchanged. Files must be reviewed before upload.</p>
         @if ($errors->any())<div class="admin-alert admin-alert--error" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>@endif
         <label class="admin-field">ZIP file<input type="file" name="archive" accept=".zip,application/zip" required></label>

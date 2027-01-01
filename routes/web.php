@@ -42,6 +42,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('/products/incomplete/{product}/publish', [ProductController::class, 'publishIncomplete'])->name('products.incomplete.publish');
         Route::patch('/products/{product}/incomplete-review', [ProductController::class, 'restoreIncompleteReview'])->name('products.incomplete.restore-review');
         Route::get('/products/incomplete/bulk/{category}', [BulkIncompleteProductController::class, 'edit'])->name('products.incomplete.bulk.edit');
+        Route::get('/products/incomplete/images/example', [BulkProductImageImportController::class, 'example'])->name('products.incomplete.bulk.images.example');
         Route::post('/products/incomplete/bulk/{category}/images', [BulkProductImageImportController::class, 'store'])->name('products.incomplete.bulk.images');
         Route::post('/products/incomplete/bulk/{category}/{product}', [BulkIncompleteProductController::class, 'update'])->name('products.incomplete.bulk.update');
         Route::delete('/products/incomplete', [ProductController::class, 'destroyIncomplete'])->name('products.destroy-incomplete');

@@ -17,6 +17,37 @@ class ProductCompletenessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_can_download_an_example_zip_for_product_images(): void
+    {
+        $product = Product::query()->create($this->productData());
+        $url = '/admin/products/incomplete/images/example';
+
+        $this->get($url)->assertRedirect(route('admin.login'));
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))
+            ->get(route('admin.products.incomplete.bulk.edit', $product->category_id))
+            ->assertOk()->assertSee($url);
+        $response = $this->get($url)->assertOk()->assertDownload('product-image-sample.zip');
+
+        $path = $response->baseResponse->getFile()->getPathname();
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $this->assertStringContainsString('Do not upload this example', $zip->getFromName('README.txt'));
+        foreach (['product-123/front.png', 'product-123/side.png', 'product-456/front.png'] as $name) {
+            $image = $zip->getFromName($name);
+            $this->assertNotFalse($image);
+            $this->assertSame(IMAGETYPE_PNG, getimagesizefromstring($image)[2]);
+        }
+        $zip->close();
+
+        $this->post(route('admin.products.incomplete.bulk.images', $product->category_id), [
+            'archive' => UploadedFile::fake()->createWithContent('example.zip', file_get_contents($path)),
+            'mode' => 'replace', 'reviewed' => '1',
+        ])->assertSessionHasErrors('archive');
+        $this->assertNull($product->fresh()->image_path);
+    }
+
     public function test_admin_can_import_four_images_for_ten_products_from_a_reviewed_zip(): void
     {
         $disk = Storage::fake('public');
