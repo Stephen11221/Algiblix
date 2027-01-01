@@ -8,7 +8,6 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="refresh" content="60">
     <meta name="description" content="Shop computers, electronics and office supplies{{ $storeName !== '' ? ' from '.$storeName.',' : '' }} by Daromo General Supplies Ltd in Nairobi.">
     <meta name="theme-color" content="#151824">
     <title>{{ $pageTitle ? $pageTitle.($storeName !== '' ? ' | '.$storeName : '') : ($storeName !== '' ? $storeName.' | ' : '').'Tech and office supplies in Nairobi' }}</title>
