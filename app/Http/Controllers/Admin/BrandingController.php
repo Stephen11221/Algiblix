@@ -14,11 +14,12 @@ class BrandingController extends Controller
 {
     public function edit(): View
     {
-        $settings = DB::table('settings')->whereIn('key', ['store_name', 'store_logo_path'])->pluck('value', 'key');
+        $settings = DB::table('settings')->whereIn('key', ['store_name', 'store_logo_path', 'store_logo_size'])->pluck('value', 'key');
 
         return view('admin.branding', [
             'storeName' => $settings['store_name'] ?? 'Agilix',
             'logoPath' => $settings['store_logo_path'] ?? '',
+            'logoSize' => (int) ($settings['store_logo_size'] ?? 100),
         ]);
     }
 
@@ -27,6 +28,7 @@ class BrandingController extends Controller
         $data = $request->validate([
             'store_name' => ['required', 'string', 'max:80'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'],
+            'logo_size' => ['sometimes', 'required', 'integer', 'min:50', 'max:200'],
             'remove_logo' => ['sometimes', 'boolean'],
         ]);
 
@@ -43,10 +45,16 @@ class BrandingController extends Controller
             $logoPath = '';
         }
 
-        DB::table('settings')->upsert([
+        $settings = [
             ['key' => 'store_name', 'value' => $data['store_name']],
             ['key' => 'store_logo_path', 'value' => $logoPath],
-        ], ['key'], ['value']);
+        ];
+
+        if (array_key_exists('logo_size', $data)) {
+            $settings[] = ['key' => 'store_logo_size', 'value' => (string) $data['logo_size']];
+        }
+
+        DB::table('settings')->upsert($settings, ['key'], ['value']);
 
         if ($oldLogo && $oldLogo !== $logoPath && ! Storage::disk('public')->delete($oldLogo)) {
             throw new RuntimeException('Unable to delete the previous logo.');

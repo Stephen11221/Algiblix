@@ -28,7 +28,7 @@
         <div class="shell header-main">
             <a class="brand" href="{{ route('home') }}">
                 @if ($storeLogo)
-                    <img class="brand__logo" src="{{ $storeLogo }}" alt="">
+                    <img class="brand__logo" src="{{ $storeLogo }}" alt="" style="--logo-scale: {{ $storeLogoSize / 100 }}">
                 @else
                     <span class="brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
                 @endif

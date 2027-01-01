@@ -90,6 +90,43 @@ class AdminTest extends TestCase
         Storage::disk('public')->assertDirectoryEmpty('branding');
     }
 
+    public function test_admin_can_adjust_logo_size_and_keep_it_when_omitted(): void
+    {
+        Storage::fake('public');
+        $this->actingAs($this->makeAdmin());
+
+        $this->put(route('admin.branding.update'), [
+            'store_name' => 'New Store',
+            'logo' => UploadedFile::fake()->image('logo.png'),
+            'logo_size' => 50,
+        ])->assertRedirect(route('admin.branding.edit'));
+        $this->assertDatabaseHas('settings', ['key' => 'store_logo_size', 'value' => '50']);
+        $this->get(route('home'))->assertSee('style="--logo-scale: 0.5"', false);
+
+        $this->put(route('admin.branding.update'), ['store_name' => 'New Store', 'logo_size' => 200])
+            ->assertRedirect(route('admin.branding.edit'));
+        $this->assertDatabaseHas('settings', ['key' => 'store_logo_size', 'value' => '200']);
+        $this->get(route('admin.branding.edit'))->assertSee('value="200"', false);
+        $this->get(route('catalog'))->assertSee('style="--logo-scale: 2"', false);
+
+        $this->put(route('admin.branding.update'), ['store_name' => 'New Store'])
+            ->assertRedirect(route('admin.branding.edit'));
+        $this->assertDatabaseHas('settings', ['key' => 'store_logo_size', 'value' => '200']);
+    }
+
+    public function test_store_branding_rejects_invalid_logo_sizes(): void
+    {
+        $this->actingAs($this->makeAdmin());
+
+        foreach ([49, 201, '1.5', ''] as $size) {
+            $this->from(route('admin.branding.edit'))
+                ->put(route('admin.branding.update'), ['store_name' => 'New Store', 'logo_size' => $size])
+                ->assertSessionHasErrors('logo_size');
+        }
+
+        $this->assertDatabaseMissing('settings', ['key' => 'store_logo_size']);
+    }
+
     public function test_admin_pages_require_an_admin_account(): void
     {
         $this->get('/admin')->assertRedirect(route('admin.login'));

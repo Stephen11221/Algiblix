@@ -46,7 +46,7 @@ class StorefrontController extends Controller
             ]);
 
         $catalogProducts = null;
-        $branding = DB::table('settings')->whereIn('key', ['store_name', 'store_logo_path'])->pluck('value', 'key');
+        $branding = DB::table('settings')->whereIn('key', ['store_name', 'store_logo_path', 'store_logo_size'])->pluck('value', 'key');
 
         if ($isCatalog) {
             $catalogProducts = (clone $products)
@@ -64,6 +64,7 @@ class StorefrontController extends Controller
             'isCatalog' => $isCatalog,
             'storeName' => $branding['store_name'] ?? 'Agilix',
             'storeLogo' => ! empty($branding['store_logo_path']) ? Storage::disk('public')->url($branding['store_logo_path']) : null,
+            'storeLogoSize' => (int) ($branding['store_logo_size'] ?? 100),
             'selectedCategory' => $category,
             'activeCategory' => $categories->firstWhere('slug', $category),
             'search' => $search,
