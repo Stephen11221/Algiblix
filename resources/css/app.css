@@ -31,9 +31,9 @@ img { display: block; max-width: 100%; }
 .site-header { background: var(--white); border-bottom: 1px solid var(--line); }
 .header-main { display: grid; min-height: 84px; grid-template-columns: 1fr minmax(260px, 550px) 1fr; align-items: center; gap: 28px; }
 .brand { display: inline-flex; width: fit-content; min-width: 0; align-items: center; gap: 11px; font-size: 36px; font-weight: 700; letter-spacing: -.08em; line-height: 1; overflow-wrap: anywhere; }
-.brand__logo { flex: 0 0 auto; width: 48px; height: 48px; object-fit: contain; }
+.brand__logo { flex: 0 0 auto; width: 64px; height: 64px; object-fit: contain; }
 .brand__dot { color: #a06800; }
-.brand__mark { display: inline-flex; width: 39px; height: 39px; align-items: flex-end; justify-content: center; gap: 3px; padding: 9px 8px; border-radius: 11px; background: var(--amber); }
+.brand__mark { display: inline-flex; flex: 0 0 auto; width: 48px; height: 48px; align-items: flex-end; justify-content: center; gap: 3px; padding: 9px 8px; border-radius: 11px; background: var(--amber); }
 .brand__mark i { width: 4px; border-radius: 2px; background: var(--ink); transform: skew(-16deg); }
 .brand__mark i:nth-child(1) { height: 9px; }
 .brand__mark i:nth-child(2) { height: 14px; }
@@ -222,8 +222,8 @@ img { display: block; max-width: 100%; }
     .announcement a:last-child { white-space: nowrap; }
     .header-main { min-height: 0; grid-template-columns: 1fr auto; gap: 12px; padding-block: 13px 7px; }
     .brand { font-size: 31px; }
-    .brand__logo { width: 40px; height: 40px; }
-    .brand__mark { width: 34px; height: 34px; }
+    .brand__logo { width: 48px; height: 48px; }
+    .brand__mark { width: 44px; height: 44px; }
     .header-actions .button { min-height: 37px; padding: 6px 10px; font-size: 12px; }
     .search { grid-column: 1 / -1; grid-row: 2; }
     .site-nav { min-height: 43px; gap: 0 16px; flex-wrap: wrap; }
