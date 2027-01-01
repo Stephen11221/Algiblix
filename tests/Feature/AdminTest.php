@@ -492,6 +492,130 @@ class AdminTest extends TestCase
         $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
     }
 
+    public function test_account_settings_require_an_admin(): void
+    {
+        $this->get('/admin/account')->assertRedirect(route('admin.login'));
+        $this->put('/admin/account')->assertRedirect(route('admin.login'));
+
+        $this->actingAs(User::factory()->create())
+            ->get('/admin/account')->assertForbidden();
+        $this->put('/admin/account')->assertForbidden();
+    }
+
+    public function test_admin_can_update_their_account_and_sign_in_with_new_credentials(): void
+    {
+        $admin = $this->makeAdmin(['name' => 'Original', 'email' => 'old@example.com', 'password' => 'old-password-123']);
+        $other = $this->makeAdmin(['name' => 'Other Admin']);
+
+        $this->actingAs($admin)->get('/admin/account')->assertOk()
+            ->assertSee('Original')
+            ->assertSee('old@example.com');
+
+        $this->put('/admin/account', [
+            'name' => 'Updated Admin',
+            'email' => 'NEW@example.com',
+            'current_password' => 'old-password-123',
+            'password' => '',
+            'is_admin' => false,
+            'id' => $other->id,
+        ])->assertRedirect('/admin/account')->assertSessionHas('success');
+
+        $admin->refresh();
+        $this->assertSame('Updated Admin', $admin->name);
+        $this->assertSame('new@example.com', $admin->email);
+        $this->assertNull($admin->email_verified_at);
+        $this->assertTrue($admin->is_admin);
+        $this->assertTrue(Hash::check('old-password-123', $admin->password));
+        $this->assertSame('Other Admin', $other->refresh()->name);
+
+        $this->put('/admin/account', [
+            'name' => 'Updated Admin',
+            'email' => 'new@example.com',
+            'current_password' => 'old-password-123',
+            'password' => 'new-password-123',
+            'password_confirmation' => 'new-password-123',
+        ])->assertRedirect('/admin/account')->assertSessionHas('success');
+        $this->assertTrue(Hash::check('new-password-123', $admin->refresh()->password));
+        $this->get('/admin/account')->assertOk();
+
+        $this->post(route('admin.logout'))->assertRedirect(route('admin.login'));
+        $this->from(route('admin.login'))
+            ->post(route('admin.login.store'), ['email' => 'new@example.com', 'password' => 'old-password-123'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->post(route('admin.login.store'), ['email' => 'new@example.com', 'password' => 'new-password-123'])
+            ->assertRedirect(route('admin.dashboard'));
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_account_updates_reject_invalid_details_without_changing_the_account(): void
+    {
+        $admin = $this->makeAdmin(['name' => 'Original', 'email' => 'old@example.com', 'password' => 'old-password-123']);
+        User::factory()->create(['email' => 'taken@example.com']);
+        $this->actingAs($admin);
+
+        $this->from('/admin/account')->put('/admin/account', [
+            'name' => 'Changed',
+            'email' => 'taken@example.com',
+            'current_password' => 'incorrect',
+            'password' => 'short',
+            'password_confirmation' => 'different',
+        ])->assertSessionHasErrors(['email', 'current_password', 'password']);
+
+        $this->from('/admin/account')->put('/admin/account', [
+            'name' => 'Changed',
+            'email' => 'new@example.com',
+            'password_confirmation' => 'new-password-123',
+        ])->assertSessionHasErrors(['current_password', 'password']);
+
+        $this->from('/admin/account')->put('/admin/account', [
+            'name' => 'Changed',
+            'email' => 'new@example.com',
+            'current_password' => 'old-password-123',
+            'password' => 'short',
+            'password_confirmation' => 'short',
+        ])->assertSessionHasErrors('password');
+
+        $this->from('/admin/account')->put('/admin/account', [
+            'name' => 'Changed',
+            'email' => 'new@example.com',
+            'current_password' => 'old-password-123',
+            'password' => 'new-password-123',
+            'password_confirmation' => 'different-password',
+        ])->assertSessionHasErrors('password');
+
+        $this->from('/admin/account')->put('/admin/account', [
+            'name' => '',
+            'email' => 'not-an-email',
+            'current_password' => 'old-password-123',
+        ])->assertSessionHasErrors(['name', 'email']);
+
+        $admin->refresh();
+        $this->assertSame('Original', $admin->name);
+        $this->assertSame('old@example.com', $admin->email);
+        $this->assertTrue(Hash::check('old-password-123', $admin->password));
+    }
+
+    public function test_account_updates_limit_password_verification_attempts(): void
+    {
+        $admin = $this->makeAdmin(['password' => 'old-password-123']);
+        $this->actingAs($admin);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->put('/admin/account', [
+                'name' => $admin->name,
+                'email' => $admin->email,
+                'current_password' => 'incorrect',
+            ])->assertSessionHasErrors('current_password');
+        }
+
+        $this->put('/admin/account', [
+            'name' => $admin->name,
+            'email' => $admin->email,
+            'current_password' => 'old-password-123',
+        ])->assertTooManyRequests();
+    }
+
     public function test_non_admin_users_cannot_sign_in_to_admin(): void
     {
         $user = User::factory()->create(['password' => 'secure-password']);

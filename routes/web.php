@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\ArchivedProductController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\BrandingController;
@@ -32,6 +33,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware(['auth', 'admin'])->group(function () {
         Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
+        Route::put('/account', [AccountController::class, 'update'])->middleware('throttle:5,1')->name('account.update');
         Route::get('/branding', [BrandingController::class, 'edit'])->name('branding.edit');
         Route::put('/branding', [BrandingController::class, 'update'])->name('branding.update');
         Route::resource('slides', HomepageSlideController::class)->except('show');

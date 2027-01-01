@@ -17,6 +17,7 @@
             <span class="admin-sidebar__label">WORKSPACE</span>
             <nav class="admin-nav" aria-label="Admin navigation">
                 <a href="{{ route('admin.dashboard') }}" @class(['is-active' => request()->routeIs('admin.dashboard')])><span class="admin-nav__icon">◫</span>Overview</a>
+                <a href="{{ route('admin.account.edit') }}" @class(['is-active' => request()->routeIs('admin.account.*')])><span class="admin-nav__icon" aria-hidden="true">◉</span>Account settings</a>
                 <a href="{{ route('admin.branding.edit') }}" @class(['is-active' => request()->routeIs('admin.branding.*')])><span class="admin-nav__icon" aria-hidden="true">◈</span>Store branding</a>
                 <a href="{{ route('admin.slides.index') }}" @class(['is-active' => request()->routeIs('admin.slides.*')])><span class="admin-nav__icon">▧</span>Homepage slides</a>
                 <a href="{{ route('admin.products.index') }}" @class(['is-active' => request()->routeIs('admin.products.*') && ! request()->routeIs('admin.products.incomplete', 'admin.products.incomplete.bulk.*', 'admin.products.archive')])><span class="admin-nav__icon">▦</span>Products</a>
