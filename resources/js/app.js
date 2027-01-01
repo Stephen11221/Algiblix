@@ -68,18 +68,15 @@ if (controls) {
     const slides = [...slider.querySelectorAll('[data-hero-slide]')];
     const slideGroup = slider.querySelector('[data-hero-slides]');
     const dots = [...controls.querySelectorAll('[data-hero-go]')];
-    const pauseButton = controls.querySelector('[data-hero-pause]');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let activeIndex = 0;
     let hasFocus = slider.matches(':focus-within');
-    let isPaused = false;
     let timer;
 
     function scheduleSlide() {
         window.clearTimeout(timer);
-        const rotating = !isPaused && !reducedMotion.matches && !hasFocus && !document.hidden;
+        const rotating = !reducedMotion.matches && !hasFocus && !document.hidden;
         slideGroup.setAttribute('aria-live', rotating ? 'off' : 'polite');
-        pauseButton.hidden = reducedMotion.matches;
 
         if (rotating) {
             timer = window.setTimeout(() => showSlide(activeIndex + 1), 5_000);
@@ -98,14 +95,6 @@ if (controls) {
         scheduleSlide();
     }
 
-    pauseButton.addEventListener('click', () => {
-        isPaused = !isPaused;
-        const label = isPaused ? 'Resume automatic slides' : 'Pause automatic slides';
-        pauseButton.setAttribute('aria-label', label);
-        pauseButton.title = label;
-        pauseButton.firstElementChild.textContent = isPaused ? '▶' : 'Ⅱ';
-        scheduleSlide();
-    });
     controls.querySelector('[data-hero-previous]').addEventListener('click', () => showSlide(activeIndex - 1));
     controls.querySelector('[data-hero-next]').addEventListener('click', () => showSlide(activeIndex + 1));
     dots.forEach((dot, index) => dot.addEventListener('click', () => showSlide(index)));

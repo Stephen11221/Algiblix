@@ -29,7 +29,7 @@ class StorefrontTest extends TestCase
             ->assertSee('<meta http-equiv="refresh" content="60">', false)
             ->assertSeeInOrder(['Make room for more brilliant.', 'A little more brilliant.'])
             ->assertSee('Next slide')
-            ->assertSee('Pause automatic slides')
+            ->assertDontSee('Pause automatic slides')
             ->assertSee('Shop by category')
             ->assertSee(route('catalog', ['category' => 'laptops']))
             ->assertSee('Promoted products')
